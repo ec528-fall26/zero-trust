@@ -1,0 +1,15 @@
+{
+  "title": "Expired approval",
+  "group": "bad",
+  "why": "An approval older than the 120-second limit must not be accepted.",
+  "approvalAgeSeconds": 150,
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "gate",
+    "reason": "receipt_expired"
+  }
+}

@@ -7,6 +7,9 @@ Every script here must have a matching entry in
 [`../docs/design-document.md`](../docs/design-document.md) stating what it
 supports, how long it takes, and what output to expect.
 
+To run or add benchmarks and request tests, see the
+[test guide](bench/README.md). It works on any computer with Docker.
+
 All experiment results carry these scope limitations:
 
 - swtpm is not a hardware root of trust.

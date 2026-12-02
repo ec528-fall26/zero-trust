@@ -21,6 +21,7 @@ check:
 	node --check experiments/demo3_model_agent.mjs
 	node --check experiments/model_agent_runner.mjs
 	node --check experiments/demo3_summary.mjs
+	node --check experiments/bench/run.mjs
 	node --check src/keylime_mcp/launch_ledger.mjs
 	node --check src/keylime_mcp/mcp_http.mjs
 	node --check src/keylime_mcp/permit.mjs

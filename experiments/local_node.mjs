@@ -41,7 +41,14 @@ async function listenSocket(server, socketPath) {
   });
 }
 
-export async function startLocalNode({ rootDirectory = os.tmpdir() } = {}) {
+// The status options imitate a slow or busy Keylime status helper.  Like the AWS
+// systemd socket, connections over the maximum are closed without an answer.
+// They are off by default, so existing experiments are unchanged.
+export async function startLocalNode({
+  rootDirectory = os.tmpdir(),
+  statusDelayMilliseconds = 0,
+  statusMaximumConnections = null,
+} = {}) {
   const root = await mkdtemp(path.join(rootDirectory, 'ec528-local-node-'));
   await chmod(root, 0o700);
   const launchesPath = path.join(root, 'launches');
@@ -76,7 +83,7 @@ export async function startLocalNode({ rootDirectory = os.tmpdir() } = {}) {
   await writeFile(node.inputPath, input, { mode: 0o644 });
 
   const statusServer = net.createServer((connection) => {
-    connection.end(JSON.stringify({
+    const answer = () => connection.end(JSON.stringify({
       agent_id: LOCAL_AGENT,
       enrollment_epoch: node.keylime.epoch,
       results: {
@@ -84,7 +91,15 @@ export async function startLocalNode({ rootDirectory = os.tmpdir() } = {}) {
         last_successful_attestation: Math.floor(Date.now() / 1_000) - node.keylime.ageSeconds,
       },
     }));
+    if (statusDelayMilliseconds > 0) {
+      connection.on('error', () => {});
+      const timer = setTimeout(answer, statusDelayMilliseconds);
+      connection.once('close', () => clearTimeout(timer));
+    } else {
+      answer();
+    }
   });
+  if (statusMaximumConnections !== null) statusServer.maxConnections = statusMaximumConnections;
   const bootstrapServer = net.createServer((connection) => {
     connection.once('data', (data) => {
       node.bootstrapCalls += 1;

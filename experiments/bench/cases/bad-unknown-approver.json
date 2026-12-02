@@ -1,0 +1,14 @@
+{
+  "title": "Unknown approver",
+  "group": "bad",
+  "why": "A valid signature from someone who is not enrolled must not count.",
+  "approvals": [
+    "operator",
+    "stranger"
+  ],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals",
+    "reason": "approver_not_enrolled"
+  }
+}

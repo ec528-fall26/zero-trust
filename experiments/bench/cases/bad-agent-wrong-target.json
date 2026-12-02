@@ -1,0 +1,16 @@
+{
+  "title": "Agent asks for a machine that isn't allowed",
+  "group": "bad",
+  "why": "The watcher must refuse it before anyone is asked to approve.",
+  "agentRequest": {
+    "target": "production-database"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "watcher"
+  }
+}

@@ -438,6 +438,22 @@ experiment live with that key, as agreed with our TA. Anyone without a key can
 reproduce the run with `make demo3-model-agent-replay`, which replays the
 recorded decision through the same sandbox, watcher, approvals and node.
 
+### Experiment 12: local load and request tests (Docker, any computer)
+
+| | |
+| --- | --- |
+| Supports | Local measurements of how many requests the receipt gate and node code finish per minute, and where each level of load stops keeping up. Also checks that good, unclear and bad requests launch, wait or get blocked as expected, with no extra launches in the runs recorded. |
+| Setup | Docker with Compose. The [test guide](../experiments/bench/README.md) covers Windows, macOS and Linux, adding tests and sharing results. |
+| Command | `docker compose run --rm tests check` checks the setup. `docker compose run --rm tests run all` runs the full tests. |
+| Expected runtime | The first Docker build depends on the internet connection. After that, `check` takes under 1 minute and `run all` about 3 minutes (measured on one Apple silicon Mac; other computers may take longer). |
+| Expected output | Each test ends with `Safety and correctness checks: PASS`, and every request case matches its expected result. Each run writes `result.json` and `table.csv` in `build/bench/`. Speeds and load limits depend on the computer. |
+
+Keylime's status comes from a local stand-in, approvals use automated test keys,
+and there is no TPM or AWS server. `slow-keylime` simulates a 1.2-second status
+check with at most 8 at once. It is for finding and testing problems, not for
+reporting AWS performance. These tests do not replace the live model agent,
+human approval, real Keylime or AWS experiments.
+
 ## 5. Claims and limitations
 
 ### Results recorded for Demo 2

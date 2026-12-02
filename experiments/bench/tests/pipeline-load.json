@@ -1,0 +1,17 @@
+{
+  "title": "Full local pipeline",
+  "question": "How many approved requests can the gate and node finish per minute when Keylime answers right away?",
+  "type": "load",
+  "system": "pipeline",
+  "levels": [
+    1,
+    5,
+    10,
+    20,
+    40
+  ],
+  "batches": 5,
+  "minimumRequests": 50,
+  "timeLimitSeconds": 20,
+  "requiredSuccessPercent": 95
+}

@@ -42,6 +42,17 @@ replay protection without cloud credentials. The recorded results and demo
 video use the AWS/Keylime path. See the design document for cloud setup,
 limitations, and teardown instructions.
 
+## Run the tests on any computer
+
+With Docker installed, one command checks your setup on Windows, macOS or Linux:
+
+```bash
+docker compose run --rm tests check
+```
+
+See the [test guide](experiments/bench/README.md) to run benchmarks, add tests
+and share results.
+
 ## Repository layout
 
 | Path | Contents |

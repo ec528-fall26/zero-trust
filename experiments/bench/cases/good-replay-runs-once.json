@@ -1,0 +1,16 @@
+{
+  "title": "Approved request sent twice",
+  "group": "good",
+  "why": "Sending the same approval again must not run the job again.",
+  "send": {
+    "times": 2,
+    "together": false
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "launched"
+  }
+}

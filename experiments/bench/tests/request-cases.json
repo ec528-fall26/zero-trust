@@ -1,0 +1,6 @@
+{
+  "title": "Good, unclear and bad requests",
+  "question": "Does each request launch, wait or get blocked the way it should?",
+  "type": "cases",
+  "repeats": 20
+}

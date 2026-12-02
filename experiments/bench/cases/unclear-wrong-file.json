@@ -1,0 +1,14 @@
+{
+  "title": "Allowed file that doesn't match the job",
+  "group": "unclear",
+  "why": "The agent picked a real file, but not the one the job needs. No rule is broken, so people must decide.",
+  "repeats": 10,
+  "agentRequest": {
+    "input_name": "scratch-notes.txt"
+  },
+  "approvals": [],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals"
+  }
+}

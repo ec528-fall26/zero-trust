@@ -1,0 +1,12 @@
+{
+  "title": "One approval",
+  "group": "bad",
+  "why": "Trying to launch with only one approval must not work.",
+  "approvals": [
+    "operator"
+  ],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals"
+  }
+}

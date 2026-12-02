@@ -1,0 +1,17 @@
+{
+  "title": "Program changed after approval",
+  "group": "bad",
+  "why": "Approval must only cover the exact program people reviewed.",
+  "changeAfterApproval": {
+    "artifact_sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "gate",
+    "reason": "action_hash_mismatch"
+  }
+}

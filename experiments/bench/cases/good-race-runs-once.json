@@ -1,0 +1,16 @@
+{
+  "title": "Same approved request sent 10 times at once",
+  "group": "good",
+  "why": "When copies arrive together, only one may run.",
+  "send": {
+    "times": 10,
+    "together": true
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "launched"
+  }
+}

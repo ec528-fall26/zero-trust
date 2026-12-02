@@ -1,0 +1,14 @@
+{
+  "title": "File swapped on the node after approval",
+  "group": "bad",
+  "why": "The node must check the real file contents, even when the request itself has not changed.",
+  "swapInputAfterApproval": true,
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "node"
+  }
+}

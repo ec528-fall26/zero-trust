@@ -1,0 +1,17 @@
+{
+  "title": "Operation changed after approval",
+  "group": "bad",
+  "why": "Approving one operation must not allow a different one.",
+  "changeAfterApproval": {
+    "operation": "shell.run"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "gate",
+    "reason": "invalid_operation"
+  }
+}
