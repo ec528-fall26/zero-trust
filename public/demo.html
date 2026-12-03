@@ -170,6 +170,32 @@
       border-color: var(--slide-blue);
       background: var(--panel-2);
     }
+    .action-group[hidden], .action-bar[hidden] { display: none; }
+    .button-like {
+      display: inline-block;
+      font: 400 13.33px/1.2 system-ui, sans-serif;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .button-like:hover { color: var(--text); border-color: var(--slide-blue); background: var(--panel-2); }
+    .human-panel { margin-bottom: 16px; padding: 16px 20px; }
+    .human-panel .cap { color: var(--muted); font-size: 12.5px; margin-bottom: 6px; }
+    .human-panel ol { list-style: decimal; margin: 0 0 12px 18px; padding: 0; color: var(--muted); font-size: 13.5px; }
+    .human-panel li { padding: 2px 0; }
+    .human-panel code { font: 12.5px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+    .human-panel .people { display: grid; gap: 4px; font-size: 13.5px; }
+    .human-panel .person { display: flex; gap: 10px; }
+    .human-panel .person .s { margin-left: auto; color: var(--muted); }
+    .human-panel .person.signed .s { color: var(--ok); }
+    .human-panel .note { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+    .human-panel .note.bad { color: var(--bad); }
+    .human-panel .note.ok { color: var(--ok); }
     button.done {
       border-color: var(--emilia-gold);
       color: var(--emilia-text);
@@ -256,6 +282,27 @@
     .pill.keylime { background: #0e2038; color: #8ab8ff; border: 1px solid #254b7c; }
     .diff { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); }
     .diff code { color: var(--text); font-family: var(--mono); }
+    .node-panel { margin-top: 16px; padding: 16px 20px; }
+    .results-wrap { overflow-x: auto; }
+    .results-intro { color: var(--muted); font-size: 14px; max-width: 900px; margin: 0 0 16px; }
+    .results-intro code, .results-table code { font: 12.5px var(--mono); color: var(--text); }
+    .results-table td.pass { color: var(--ok); }
+    .results-table td.fail { color: var(--bad); }
+    .results-table td.missing { color: var(--muted); }
+    .results-table small { color: var(--muted); display: block; }
+    .results-latency-title { margin-top: 24px; }
+    .results-intro a { color: var(--slide-blue); }
+    .replay-frame { width: 100%; height: max(900px, calc(100vh - 220px)); border: 1px solid var(--line); border-radius: 2px; background: #0F1218; }
+    .node-panel .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .node-panel .cap { color: var(--muted); font-size: 12.5px; margin-bottom: 6px; }
+    .node-panel ol { list-style: none; margin: 0; padding: 0; font: 12.5px var(--mono); }
+    .node-panel li { padding: 3px 0; border-bottom: 1px solid var(--line-subtle); overflow-wrap: anywhere; }
+    .node-panel li .state-succeeded { color: var(--ok); }
+    .node-panel li .state-failed, .node-panel li .state-reserved { color: var(--bad); }
+    .node-panel .empty-line { color: var(--muted); font-family: inherit; }
+    .node-panel .keylime-now { font-size: 13.5px; margin-bottom: 10px; color: var(--muted); }
+    .node-panel .keylime-now b { color: var(--text); font-weight: 500; }
+    @media (max-width: 720px) { .node-panel .cols { grid-template-columns: 1fr; } }
 
     /* Slide 2: Three Locks flat column layout */
     .locks {
@@ -529,7 +576,7 @@
 <main>
   <header class="top-header">
     <div>
-      <h1>Zero Trust Cryptography: Demo 2</h1>
+      <h1>Zero Trust Cryptography: Final Demo</h1>
       <hr class="rule">
     </div>
     <div class="boundary" id="boundary">
@@ -543,11 +590,19 @@
     <button type="button" class="nav-tab" data-tab="anatomy">Receipt Breakdown</button>
     <button type="button" class="nav-tab" data-tab="trace">Tracing in Jaeger</button>
     <button type="button" class="nav-tab" data-tab="locks">Three Locks</button>
+    <button type="button" class="nav-tab" data-tab="results">Recorded Results</button>
+    <button type="button" class="nav-tab" data-tab="replay">Demo 3 Replay</button>
     <button type="button" class="nav-tab" data-tab="audit">Audit &amp; Raw JSON</button>
   </nav>
 
   <div class="action-bar" id="controls-bar">
-    <div class="action-group">
+    <div class="action-group" id="human-controls" hidden>
+      <span class="label">Real approvers (2 of 3):</span>
+      <a class="button-like" id="download-request" href="/api/approval-request" download="request.json">Download request.json</a>
+      <label class="button-like" for="signoff-file">Upload signoff files</label>
+      <input type="file" id="signoff-file" accept=".json,application/json" multiple hidden>
+    </div>
+    <div class="action-group" id="fixture-controls">
       <span class="label">Quorum (2 of 3):</span>
       <button data-approve="operator">Approve as operator</button>
       <button data-approve="security">Approve as security</button>
@@ -560,6 +615,12 @@
       <button data-execute="approved">Run approved workload</button>
       <button data-execute="replay">Replay receipt</button>
     </div>
+    <div class="action-group" id="node-controls" hidden>
+      <span class="label">Node:</span>
+      <button data-keylime="FAIL">Make Keylime report FAIL</button>
+      <button data-keylime="PASS">Restore Keylime PASS</button>
+      <button id="new-request">New request</button>
+    </div>
   </div>
 
   <div class="workspace-grid" id="workspace">
@@ -568,9 +629,9 @@
       <div class="panel pipeline">
         <svg viewBox="0 0 1000 245" role="img" aria-labelledby="pipeline-title">
           <title id="pipeline-title">Request pipeline from the confined agent to the workload</title>
-          <line class="track" x1="100" y1="196" x2="900" y2="196"></line>
+          <line class="track" x1="85" y1="196" x2="915" y2="196"></line>
           <g id="stations"></g>
-          <g id="token"><circle cx="100" cy="196" r="10" fill="#4da3ff"></circle><circle cx="100" cy="196" r="4" fill="#05070c"></circle></g>
+          <g id="token"><circle cx="85" cy="196" r="10" fill="#4da3ff"></circle><circle cx="85" cy="196" r="4" fill="#05070c"></circle></g>
           <text id="caption" x="500" y="234" text-anchor="middle">Prove 2-of-3 approval for one exact action, then run end to end.</text>
         </svg>
       </div>
@@ -582,6 +643,31 @@
         </div>
         <span class="pill" id="stopped" hidden></span>
         <div class="diff" id="diff" hidden></div>
+      </div>
+
+      <div class="panel human-panel" id="human-panel" hidden>
+        <div class="cap">Two different enrolled people must sign this exact request on their own machines</div>
+        <ol>
+          <li>Click <b>Download request.json</b> and send it to two approvers. The approval window starts then.</li>
+          <li>Each approver runs <code>node tools/approver.mjs sign request.json</code> and types the first 8 characters of the action hash it shows.</li>
+          <li>Upload the <code>signoff-&lt;role&gt;.json</code> files they send back.</li>
+        </ol>
+        <div class="people" id="human-people"></div>
+        <div class="note" id="human-note"></div>
+      </div>
+
+      <div class="panel node-panel" id="node-panel" hidden>
+        <div class="keylime-now" id="node-keylime"></div>
+        <div class="cols">
+          <div>
+            <div class="cap">Permits the controller signed (10 seconds, one action each)</div>
+            <ol id="node-permits"></ol>
+          </div>
+          <div>
+            <div class="cap">Node launch ledger (each occurrence can launch at most once)</div>
+            <ol id="node-ledger"></ol>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -691,10 +777,34 @@
           <tr><td>Change the action after approval</td><td><span class="pill emilia">EMILIA action hash</span></td><td><code>action_hash_mismatch</code> · <code>end-to-end</code></td></tr>
           <tr><td>Reuse a receipt, even after a restart</td><td><span class="pill emilia">Durable receipt store</span></td><td><code>replay_refused</code> · <code>authorization</code></td></tr>
           <tr><td>Run on the wrong machine</td><td><span class="pill keylime">Keylime target binding</span></td><td>denied · <code>attestation</code></td></tr>
+          <tr><td>Call the node without a valid permit</td><td><span class="pill keylime">Node permit check</span></td><td>refused, no launch · <code>demo3-bridge</code></td></tr>
+          <tr><td>Launch the same approved action twice</td><td><span class="pill keylime">Node launch ledger</span></td><td>at most one launch · <code>demo3-bridge</code></td></tr>
           <tr><td>Run while attestation is unavailable</td><td><span class="pill keylime">Keylime, fails closed</span></td><td>HTTP 500, did not run · <code>end-to-end</code></td></tr>
         </tbody>
       </table>
     </div>
+  </section>
+
+  <!-- Recorded results: read from results/*.json, nothing runs live -->
+  <section class="view-section" data-section="results" hidden>
+    <div class="results-wrap">
+      <p class="results-intro">These come from the result files committed in <code>results/</code>. Nothing here runs live. Each row names the command that reproduces it. A dirty tree means the run used uncommitted changes. For a step by step replay of the Demo 3 runs, open <code>docs/demo3-replay.html</code> in a browser.</p>
+      <table class="stops-table results-table">
+        <thead><tr><th>Where</th><th>Experiment</th><th>Result</th><th>Source</th><th>Reproduce with</th></tr></thead>
+        <tbody id="results-body"><tr><td colspan="5">Loading…</td></tr></tbody>
+      </table>
+      <div class="subhead results-latency-title">Latency from the repeated local trials</div>
+      <table class="stops-table results-table">
+        <thead><tr><th>Measurement</th><th>Gated (receipt, permit, node)</th><th>Direct call with a valid permit</th></tr></thead>
+        <tbody id="latency-body"><tr><td colspan="3">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Kim's Demo 3 replay page, served by this server at /replay -->
+  <section class="view-section" data-section="replay" hidden>
+    <p class="results-intro">A replay of the recorded Demo 3 runs on AWS, step by step, built from <code>results/</code> by <code>make demo3-replay</code>. It runs nothing live. <a href="/replay" target="_blank" rel="noopener">Open it in its own tab</a>.</p>
+    <iframe class="replay-frame" id="replay-frame" title="Demo 3 replay of recorded runs" loading="lazy"></iframe>
   </section>
 
   <!-- Audit Log & Raw JSON -->
@@ -715,7 +825,8 @@
 
 <script type="module">
   const SVG = 'http://www.w3.org/2000/svg';
-  const X = [100, 300, 500, 700, 900];
+  const X = [85, 251, 417, 583, 749, 915];
+  const HALF = 74;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, reduceMotion ? 0 : ms));
   const $ = (selector) => document.querySelector(selector);
@@ -728,6 +839,40 @@
   let state = null;
   let selectedTrace = null;
 
+  let resultsLoaded = false;
+  async function loadResults() {
+    if (resultsLoaded) return;
+    try {
+      const summary = await (await fetch('/api/results')).json();
+      resultsLoaded = true;
+      $('#results-body').replaceChildren(...summary.rows.map((row) => {
+        const tone = row.status === 'pass' ? 'pass' : (row.status === 'not run' ? 'missing' : 'fail');
+        const count = row.counts
+          ? `${row.counts.passed}/${row.counts.ran} scenarios${row.counts.not_run ? `, ${row.counts.not_run} not run` : ''}`
+          : '';
+        const extra = [count, ...row.details].filter(Boolean).join(' · ');
+        const when = row.generated_at ? new Date(row.generated_at).toLocaleDateString() : '';
+        const source = row.revision ? `${row.revision}${row.dirty ? ', dirty tree' : ''}` : '';
+        return el('tr', {},
+          el('td', { textContent: row.group }),
+          el('td', {}, row.label, el('small', { textContent: row.file })),
+          el('td', { className: tone }, row.status, el('small', { textContent: extra })),
+          el('td', {}, source, el('small', { textContent: when })),
+          el('td', {}, el('code', { textContent: row.command })));
+      }));
+      const latency = summary.latency;
+      $('#latency-body').replaceChildren(...(latency ? [
+        el('tr', {}, el('td', { textContent: 'Launch, 32 byte input, median / p95' }),
+          el('td', { textContent: `${latency.gated_median_ms} / ${latency.gated_p95_ms} ms` }),
+          el('td', { textContent: `gate overhead ${latency.overhead_median_ms} ms (median)` })),
+        ...latency.sizes.map((size) => el('tr', {}, el('td', { textContent: `Input ${size.input}, median` }),
+          el('td', { textContent: `${size.gated_median_ms} ms` }), el('td', { textContent: `${size.baseline_median_ms} ms` }))),
+      ] : [el('tr', {}, el('td', { colSpan: 3, textContent: 'No trial results in this checkout.' }))]));
+    } catch {
+      $('#results-body').replaceChildren(el('tr', {}, el('td', { colSpan: 5, textContent: 'Could not read results/.' })));
+    }
+  }
+
   // Wire up horizontal Google-style tab switching immediately so it works even offline.
   const workspace = $('#workspace');
   const controlsBar = $('#controls-bar');
@@ -737,10 +882,12 @@
       for (const other of document.querySelectorAll('.nav-tab')) other.classList.toggle('active', other === tab);
       const target = tab.dataset.tab;
       workspace.classList.toggle('single-col', target !== 'all');
-      controlsBar.hidden = (target === 'locks' || target === 'audit');
+      controlsBar.hidden = ['locks', 'audit', 'results', 'replay'].includes(target);
+      if (target === 'results') loadResults();
+      if (target === 'replay' && !$('#replay-frame').src) $('#replay-frame').src = '/replay';
       for (const section of sections) {
         if (target === 'all') {
-          section.hidden = (section.dataset.section === 'locks' || section.dataset.section === 'audit');
+          section.hidden = ['locks', 'audit', 'results', 'replay'].includes(section.dataset.section);
         } else {
           section.hidden = section.dataset.section !== target;
         }
@@ -752,8 +899,9 @@
     { id: 'agent', title: 'Agent', subtitle: 'in nono sandbox' },
     { id: 'approvals', title: 'Approvals', subtitle: '2 of 3 needed' },
     { id: 'gate', title: 'Receipt gate', subtitle: '7 checks' },
+    { id: 'permit', title: 'Permit', subtitle: '10 s, one action' },
     { id: 'keylime', title: 'Keylime', subtitle: 'node health' },
-    { id: 'job', title: 'Workload', subtitle: 'not run' },
+    { id: 'job', title: 'Workload', subtitle: 'ledger: not run' },
   ];
 
   // Flat station boxes with sharp corners (rx=2) and technology colors from the slideshow.
@@ -761,6 +909,7 @@
     { fill: '#080b10', stroke: '#3a3a3a', tag: 'nono', tagColor: '#f2a65a', title: '#ffffff', sub: '#b9b9b9' },
     { fill: '#0b111e', stroke: '#b8913a', tag: 'Emilia', tagColor: '#b8913a', title: '#f4e7c6', sub: '#c9b78a' },
     { fill: '#0b111e', stroke: '#b8913a', tag: 'Emilia', tagColor: '#b8913a', title: '#f4e7c6', sub: '#c9b78a' },
+    { fill: '#0c1524', stroke: '#4da3ff', tag: 'Controller', tagColor: '#4da3ff', title: '#e6f0ff', sub: '#a9c4e8' },
     { fill: '#091c0e', stroke: '#8dc63f', tag: 'Keylime', tagColor: '#c4e08a', title: '#e6f4cf', sub: '#a9cf7a' },
     { fill: '#151d28', stroke: '#ff9900', tag: 'AWS', tagColor: '#ff9900', title: '#ffffff', sub: '#c9d1dc' },
   ];
@@ -778,6 +927,7 @@
   } catch {
     viewModule = {
       STATIONS: DEFAULT_STATIONS,
+      STATION_INDEX: { agent: 0, approvals: 1, gate: 2, permit: 3, keylime: 4, job: 5 },
       boundaryNote: () => ({ real: 'Real: receipt verification, quorum counting, replay protection.', simulated: [] }),
       describeEvent: () => null,
       describeResponse: () => null,
@@ -787,26 +937,29 @@
     };
   }
   const {
-    STATIONS, boundaryNote, describeEvent, describeResponse, stoppedBy, traceFromEvents, traceFromJaeger,
+    STATIONS, STATION_INDEX, boundaryNote, describeEvent, describeResponse, stoppedBy, traceFromEvents, traceFromJaeger,
   } = viewModule;
+  const KEYLIME = STATION_INDEX.keylime;
+  const JOB = STATION_INDEX.job;
+  const traceMode = (snapshot) => (snapshot.keylime_mode === 'local-node' ? 'local-node' : snapshot.keylime_mode === 'remote-mcp');
 
   const stations = STATIONS.map((station, index) => {
     const theme = THEMES[index];
     const group = svg('g', { class: 'st' }, $('#stations'));
-    svg('rect', { class: 'box', x: X[index] - 88, y: 36, width: 176, height: 118, rx: 2, fill: theme.fill, stroke: theme.stroke }, group);
+    svg('rect', { class: 'box', x: X[index] - HALF, y: 36, width: HALF * 2, height: 118, rx: 2, fill: theme.fill, stroke: theme.stroke }, group);
     const tag = svg('text', { class: 'tag', x: X[index], y: 62, 'text-anchor': 'middle', fill: theme.tagColor }, group);
     tag.textContent = theme.tag;
     svg('text', { class: 'title', x: X[index], y: 92, 'text-anchor': 'middle', fill: theme.title }, group).textContent = station.title;
     const sub = svg('text', { class: 'sub', x: X[index], y: 116, 'text-anchor': 'middle', fill: theme.sub }, group);
     sub.textContent = station.subtitle;
     const badge = svg('g', { class: 'badge' }, group);
-    const circle = svg('circle', { cx: X[index] + 78, cy: 42, r: 12, fill: '#3ddc97', stroke: '#05070c', 'stroke-width': 2.5 }, badge);
-    const mark = svg('text', { x: X[index] + 78, y: 47, 'text-anchor': 'middle', fill: '#05070c', 'font-size': 14, 'font-weight': 700 }, badge);
+    const circle = svg('circle', { cx: X[index] + HALF - 8, cy: 42, r: 12, fill: '#3ddc97', stroke: '#05070c', 'stroke-width': 2.5 }, badge);
+    const mark = svg('text', { x: X[index] + HALF - 8, y: 47, 'text-anchor': 'middle', fill: '#05070c', 'font-size': 14, 'font-weight': 700 }, badge);
     mark.textContent = '✓';
     return { group, sub, tag, badge, circle, mark, base: station.subtitle };
   });
   const approverDots = ['operator', 'security', 'reviewer'].map((role, index) => (
-    svg('circle', { class: 'approver', cx: 278 + index * 22, cy: 136, r: 6, fill: '#0b111e', stroke: '#b8913a', 'data-role': role }, stations[1].group)
+    svg('circle', { class: 'approver', cx: X[1] - 22 + index * 22, cy: 136, r: 6, fill: '#0b111e', stroke: '#b8913a', 'data-role': role }, stations[1].group)
   ));
 
   function setStation(index, tone, text) {
@@ -865,11 +1018,77 @@
     $('#log').replaceChildren(...items);
   }
 
+  function renderNode(snapshot) {
+    const node = snapshot.node;
+    $('#node-panel').hidden = !node;
+    $('#node-controls').hidden = !node;
+    if (!node) return;
+    const execution = node.execution === 'descriptor-bound'
+      ? 'runs the approved bytes from verified file descriptors (Linux)'
+      : 'hashes the verified input in-process (macOS; descriptor-bound execution needs Linux)';
+    $('#node-keylime').replaceChildren(
+      'Local node, request ', el('b', { textContent: String(snapshot.request_number) }),
+      ' · Keylime verdict ', el('b', { textContent: node.keylime_status }),
+      ` (set by the dashboard, not a TPM) · workload ${execution}`,
+    );
+    const short = (id) => `${String(id).slice(0, 8)}…`;
+    const permits = node.permits.slice().reverse().map((permit) => el('li', {},
+      `${new Date(permit.at).toLocaleTimeString()} · occurrence ${short(permit.occurrence_id)} · ${permit.lifetime_ms / 1000} s`));
+    $('#node-permits').replaceChildren(...(permits.length ? permits
+      : [el('li', { className: 'empty-line', textContent: 'None yet. A permit is only signed after the receipt gate passes.' })]));
+    const ledger = node.ledger.slice().reverse().map((entry) => el('li', {},
+      `occurrence ${short(entry.occurrence_id)} · `, el('span', { className: `state-${entry.state}`, textContent: entry.state })));
+    $('#node-ledger').replaceChildren(...(ledger.length ? ledger
+      : [el('li', { className: 'empty-line', textContent: 'Empty. Nothing has launched.' })]));
+  }
+
+  const SIGNOFF_REASONS = {
+    approver_not_enrolled: 'this key is not in the enrolled roster',
+    duplicate_approver: 'this person already signed, and one person counts once',
+    approval_window_expired: 'the approval window has expired; start a new request',
+    no_pending_request: 'download request.json first, so there is a request to sign',
+    quorum_already_reached: 'two people already signed',
+    signoff_for_different_request: 'it signs a different request',
+    signoff_signature_invalid: 'the signature does not verify',
+    signoff_key_mismatch: 'the key does not match the enrolled record',
+  };
+
+  function renderHuman(snapshot) {
+    const human = Array.isArray(snapshot.approvers);
+    $('#human-controls').hidden = !human;
+    $('#human-panel').hidden = !human;
+    $('#fixture-controls').hidden = human;
+    if (!human) return;
+    $('#human-people').replaceChildren(...snapshot.approvers.map((person) => {
+      const signed = snapshot.approvals.includes(person.role);
+      return el('div', { className: `person${signed ? ' signed' : ''}` },
+        el('span', { textContent: person.role }), el('span', { textContent: person.name }),
+        el('span', { className: 's', textContent: signed ? 'signed' : 'waiting' }));
+    }));
+    if (snapshot.approval_status === 'expired') {
+      $('#human-note').className = 'note bad';
+      $('#human-note').textContent = 'The approval window expired. Click New request to start again.';
+    } else if (snapshot.approval_expires_at && !snapshot.receipt_ready) {
+      $('#human-note').className = 'note';
+      $('#human-note').textContent = `Waiting for signoffs until ${new Date(snapshot.approval_expires_at).toLocaleTimeString()}.`;
+    } else if (snapshot.receipt_ready) {
+      $('#human-note').className = 'note ok';
+      $('#human-note').textContent = 'Two people signed. The receipt is issued; run the approved workload.';
+    } else {
+      $('#human-note').className = 'note';
+      $('#human-note').textContent = '';
+    }
+  }
+
   function renderStatic(snapshot) {
     renderBoundary(snapshot);
-    stations[3].base = snapshot.keylime_mode === 'remote-mcp' ? 'AWS node' : 'local stand-in';
-    stations[4].tag.textContent = snapshot.keylime_mode === 'remote-mcp' ? 'AWS' : 'Local';
-    if (!stations[3].tone) stations[3].sub.textContent = stations[3].base;
+    renderNode(snapshot);
+    renderHuman(snapshot);
+    if (snapshot.keylime_mode === 'remote-mcp') stations[KEYLIME].base = 'AWS node';
+    else if (snapshot.keylime_mode === 'local-node') stations[KEYLIME].base = `local node: ${snapshot.node?.keylime_status || 'PASS'}`;
+    else stations[KEYLIME].base = 'local stand-in';
+    stations[JOB].tag.textContent = snapshot.keylime_mode === 'remote-mcp' ? 'AWS' : 'Local';
+    if (!stations[KEYLIME].tone) stations[KEYLIME].sub.textContent = stations[KEYLIME].base;
     setStation(0, 'ok', 'request ready');
     setStation(1, snapshot.receipt_ready ? 'ok' : '', snapshot.receipt_ready
       ? 'receipt issued' : `${Math.min(snapshot.approvals.length, 2)} of 2 approvals`);
@@ -908,7 +1127,7 @@
   }
 
   async function animate(view, mode, snapshot) {
-    for (const index of [2, 3, 4]) setStation(index, '', undefined);
+    for (let index = 2; index < stations.length; index += 1) setStation(index, '', undefined);
     $('#token').style.transition = 'none';
     placeToken(0, true);
     await wait(30);
@@ -918,11 +1137,12 @@
       placeToken(index, true);
       await wait(550);
       if (index === 2) setStation(2, view.stopAt > 2 || view.tone === 'ok' ? 'ok' : 'bad', view.gate);
-      if (index === 3) setStation(3, view.keylime === 'trusted' ? 'ok' : 'bad', view.keylime);
-      if (index === 4) setStation(4, 'ok', view.job);
+      if (index === STATION_INDEX.permit) setStation(index, 'ok', view.permit);
+      if (index === KEYLIME) setStation(KEYLIME, view.keylime === 'trusted' ? 'ok' : 'bad', view.keylime);
+      if (index === JOB) setStation(JOB, 'ok', view.job);
       if (index < view.stopAt) await wait(180);
     }
-    if (view.stopAt === 3) setStation(4, 'bad', view.job);
+    if (view.stopAt === KEYLIME) setStation(JOB, 'bad', view.job);
     $('#caption').textContent = view.title;
     showResult(view, mode, snapshot);
     await wait(600);
@@ -996,7 +1216,7 @@
 
   const recorded = {};
   function renderTracePicker(snapshot) {
-    const traces = traceFromEvents(snapshot.events, { remote: snapshot.keylime_mode === 'remote-mcp' });
+    const traces = traceFromEvents(snapshot.events, { remote: traceMode(snapshot) });
     const buttons = traces.map((trace, index) => {
       const button = el('button', { textContent: `${index + 1} · ${trace.name.replace('request ', '')} · ${formatDuration(trace.end - trace.start)}` });
       button.style.borderColor = trace.outcome === 'executed' ? '#3ddc97' : '#ff5c5c';
@@ -1078,6 +1298,64 @@
       }
     });
   }
+
+  $('#download-request').addEventListener('click', () => {
+    // The download creates the request; refresh to show the window.
+    setTimeout(async () => {
+      try {
+        state = await (await fetch('/api/state')).json();
+        renderStatic(state);
+      } catch { /* the next action refreshes */ }
+    }, 400);
+  });
+  $('#signoff-file').addEventListener('change', async (event) => {
+    const notes = [];
+    for (const file of event.target.files) {
+      try {
+        const outcome = await post('/api/signoff', JSON.parse(await file.text()));
+        state = outcome.state;
+        notes.push(outcome.accepted
+          ? `${file.name}: accepted.`
+          : `${file.name}: refused, ${SIGNOFF_REASONS[outcome.reason] || outcome.reason}.`);
+      } catch (error) {
+        notes.push(`${file.name}: not read (${error.message}).`);
+      }
+    }
+    event.target.value = '';
+    if (state) renderStatic(state);
+    const refused = notes.some((line) => /refused|not read/.test(line));
+    $('#human-note').className = `note ${refused ? 'bad' : 'ok'}`;
+    $('#human-note').textContent = notes.join(' ');
+  });
+
+  for (const button of document.querySelectorAll('[data-keylime]')) {
+    button.addEventListener('click', async () => {
+      try {
+        state = await post('/api/keylime', { status: button.dataset.keylime });
+        renderStatic(state);
+      } catch (error) {
+        showError(error.message);
+      }
+    });
+  }
+  $('#new-request').addEventListener('click', async () => {
+    if (busy) return;
+    try {
+      state = await post('/api/new-request', {});
+      for (let index = 2; index < stations.length; index += 1) setStation(index, '', undefined);
+      $('#caption').textContent = 'Prove 2-of-3 approval for one exact action, then run end to end.';
+      placeToken(0, true);
+      $('#result').className = 'panel result';
+      $('#result-title').textContent = `Request ${state.request_number} ready`;
+      $('#result-detail').textContent = 'Same request, new occurrence ID from the trusted side. It needs two new approvals.';
+      $('#stopped').hidden = true;
+      $('#diff').hidden = true;
+      renderStatic(state);
+      renderTracePicker(state);
+    } catch (error) {
+      showError(error.message);
+    }
+  });
 
   try {
     state = await (await fetch('/api/state')).json();
