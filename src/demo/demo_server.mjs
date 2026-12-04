@@ -21,6 +21,23 @@ const RECORDED_TRACES = Object.freeze({
   'end-to-end': 'otel-demo2-end-to-end.trace.json',
   'ima-tamper': 'otel-ima-tamper.trace.json',
 });
+// Fixed list of static pages, never a path from a request.
+const STATIC_PAGES = Object.freeze({
+  // Kim's Demo 3 replay page (built by make demo3-replay from results/).
+  '/replay': {
+    file: ['docs', 'demo3-replay.html'],
+    missing: 'replay_page_missing',
+    csp: "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+  },
+  // The 3D project explainer. It loads three.js and GSAP from public CDNs at
+  // pinned versions, so it needs an internet connection.
+  '/explainer': {
+    file: ['docs', 'explainer.html'],
+    missing: 'explainer_page_missing',
+    csp: "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+  },
+});
+
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repository = path.resolve(moduleDirectory, '../..');
 
@@ -168,14 +185,16 @@ export async function startDemoServer(options) {
         });
         return;
       }
-      // Kim's Demo 3 replay page (built by make demo3-replay from results/).
-      // Served as-is for the dashboard's Replay tab; it runs nothing live.
-      if (request.method === 'GET' && request.url === '/replay') {
+      // Pages served as-is for the dashboard's Replay and Explainer tabs.
+      // Neither runs anything live. Each has its own CSP and may be framed
+      // only by this dashboard.
+      const staticPage = request.method === 'GET' ? STATIC_PAGES[request.url] : undefined;
+      if (staticPage) {
         let page;
         try {
-          page = await readFile(path.join(repository, 'docs', 'demo3-replay.html'));
+          page = await readFile(path.join(repository, ...staticPage.file));
         } catch {
-          sendJson(response, 404, { error: 'replay_page_missing' });
+          sendJson(response, 404, { error: staticPage.missing });
           return;
         }
         response.writeHead(200, {
@@ -183,7 +202,7 @@ export async function startDemoServer(options) {
           'Content-Length': page.length,
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+          'Content-Security-Policy': staticPage.csp,
         });
         response.end(page);
         return;

@@ -592,6 +592,7 @@
     <button type="button" class="nav-tab" data-tab="locks">Three Locks</button>
     <button type="button" class="nav-tab" data-tab="results">Recorded Results</button>
     <button type="button" class="nav-tab" data-tab="replay">Demo 3 Replay</button>
+    <button type="button" class="nav-tab" data-tab="explainer">Explainer</button>
     <button type="button" class="nav-tab" data-tab="audit">Audit &amp; Raw JSON</button>
   </nav>
 
@@ -807,6 +808,12 @@
     <iframe class="replay-frame" id="replay-frame" title="Demo 3 replay of recorded runs" loading="lazy"></iframe>
   </section>
 
+  <!-- 3D explainer of the whole project, served by this server at /explainer -->
+  <section class="view-section" data-section="explainer" hidden>
+    <p class="results-intro">A 3D map of the project for explaining it to others: follow a request, try to break it, or take the quiz. Numbers come from <code>results/</code>. It runs nothing live and needs an internet connection for its 3D library. <a href="/explainer" target="_blank" rel="noopener">Open it in its own tab</a>.</p>
+    <iframe class="replay-frame" id="explainer-frame" title="3D project explainer" loading="lazy"></iframe>
+  </section>
+
   <!-- Audit Log & Raw JSON -->
   <section class="view-section" data-section="audit" hidden>
     <div class="audit-grid">
@@ -882,12 +889,13 @@
       for (const other of document.querySelectorAll('.nav-tab')) other.classList.toggle('active', other === tab);
       const target = tab.dataset.tab;
       workspace.classList.toggle('single-col', target !== 'all');
-      controlsBar.hidden = ['locks', 'audit', 'results', 'replay'].includes(target);
+      controlsBar.hidden = ['locks', 'audit', 'results', 'replay', 'explainer'].includes(target);
       if (target === 'results') loadResults();
       if (target === 'replay' && !$('#replay-frame').src) $('#replay-frame').src = '/replay';
+      if (target === 'explainer' && !$('#explainer-frame').src) $('#explainer-frame').src = '/explainer';
       for (const section of sections) {
         if (target === 'all') {
-          section.hidden = ['locks', 'audit', 'results', 'replay'].includes(section.dataset.section);
+          section.hidden = ['locks', 'audit', 'results', 'replay', 'explainer'].includes(section.dataset.section);
         } else {
           section.hidden = section.dataset.section !== target;
         }

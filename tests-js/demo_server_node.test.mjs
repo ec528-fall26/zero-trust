@@ -66,6 +66,11 @@ test(`dashboard local node (${inProcess ? 'in-process hash, as on macOS' : 'plat
     assert.equal(replay.status, 200);
     assert.match(await replay.text(), /Replay of recorded runs/);
     assert.match(replay.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    const explainer = await fetch(`${base}/explainer`);
+    assert.equal(explainer.status, 200);
+    assert.match(await explainer.text(), /Actuator Space Explorer/);
+    assert.match(explainer.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    assert.equal((await fetch(`${base}/explainer/../package.json`)).status, 404);
     let state = await (await fetch(`${base}/api/state`)).json();
     assert.equal(state.keylime_mode, 'local-node');
     assert.deepEqual(state.node.ledger, []);
@@ -196,5 +201,17 @@ test('dashboard real approver mode: signoffs from tools/approver.mjs issue the r
     await new Promise((resolve) => server.close(resolve));
     await demoNode.close();
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+// The explainer is shown to the class, so every result file and source path
+// it cites has to exist in this checkout.
+test('explainer cites only result files and source paths that exist', async () => {
+  const { access } = await import('node:fs/promises');
+  const page = await readFile(new URL('../docs/explainer.html', import.meta.url), 'utf8');
+  const cited = new Set(page.match(/(?:results|src|experiments|infra|tools|config)\/[\w./-]+\.(?:json|mjs|py|sh|yaml|txt)/g));
+  assert.ok(cited.size > 20, 'expected the explainer to cite its sources');
+  for (const file of cited) {
+    await assert.doesNotReject(access(new URL(`../${file}`, import.meta.url)), file);
   }
 });
