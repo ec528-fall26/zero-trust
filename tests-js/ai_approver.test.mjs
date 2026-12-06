@@ -45,7 +45,7 @@ async function counts() {
 test('the AI test is paid, so check and "run all" skip it', async () => {
   assert.equal(isPaid(await aiTest()), true);
   for (const [name, entry] of await loadTests()) {
-    if (name !== 'ai-approver') assert.equal(isPaid(entry), false, name);
+    assert.equal(isPaid(entry), ['ai', 'attack'].includes(entry.type), name);
   }
 });
 

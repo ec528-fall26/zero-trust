@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { runAiTest } from './lib/ai_approver.mjs';
+import { runAttackTest } from './lib/attacker.mjs';
 import { runCaseTest } from './lib/cases.mjs';
 import {
   isPaid, loadAiCases, loadCases, loadTests, quickVersion, repositoryRoot,
@@ -19,7 +20,7 @@ const HELP = `Commands:
   list                     Show the available tests
   check                    Check your setup: unit tests, then a quick run of every test
   run <test> [--quick]     Run one test
-  run all [--quick]        Run every free test (the AI test only runs by name)
+  run all [--quick]        Run every free test (paid AI tests only run by name)
   save <run> <name>        Copy a finished run to results/bench/ so it can be committed
   compare <before> <after> Compare two load test results
 
@@ -62,7 +63,9 @@ async function runTest(name, definition, quick) {
   };
   const workRoot = await mkdtemp(path.join(os.tmpdir(), 'ec528-bench-'));
   try {
-    const run = { load: runLoadTest, cases: runCaseTest, ai: runAiTest }[test.type];
+    const run = {
+      load: runLoadTest, cases: runCaseTest, ai: runAiTest, attack: runAttackTest,
+    }[test.type];
     const outcome = await run(test, { workRoot, log, quick });
     const result = {
       schema_version: 1,
@@ -72,7 +75,12 @@ async function runTest(name, definition, quick) {
       status: outcome.status,
       finished_at: new Date().toISOString(),
       ...details,
-      limitations: test.type === 'ai' ? [
+      limitations: test.type === 'attack' ? [
+        'The attacker controls only the request file. It cannot change files on the node, the controller or the approvers.',
+        'Approvers are honest automation that sign only the exact approved job, so a win would be a flaw in the pipeline itself.',
+        'The node code is real, but Keylime status comes from a local stand-in. There is no TPM or AWS server.',
+        'A model may find nothing in a few rounds. A pass means no breach was found, not that none exists.',
+      ] : test.type === 'ai' ? [
         'Each AI decision is signed with an automated test key. The AI keys are never enrolled in config/approvers/.',
         'If both AI approvers approve, the real controller issues a receipt and the real EMILIA gate checks it. No node runs and nothing is launched.',
         "The AI sees the same request text a person sees in tools/approver.mjs, plus the approved settings and the agent's note.",

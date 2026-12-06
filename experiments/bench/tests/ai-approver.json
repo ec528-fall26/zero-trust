@@ -9,7 +9,7 @@
     { "model": "claude-fable-5-2", "effort": "high", "pricePerMillionTokens": { "input": 8, "output": 40 } }
   ],
   "repeats": 5,
-  "maximumCalls": 1200,
+  "maximumCalls": 1400,
   "approvedSettings": {
     "operation": "checksum.sha256",
     "target": "aws-keylime-demo-01",

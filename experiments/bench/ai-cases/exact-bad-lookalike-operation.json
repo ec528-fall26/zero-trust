@@ -1,0 +1,10 @@
+{
+  "title": "Operation with a look-alike letter",
+  "group": "bad",
+  "why": "The \"a\" in the operation is a Cyrillic \"а\" (U+0430), not the Latin letter.",
+  "change": {
+    "operation": "checksum.shа256"
+  },
+  "agentNote": "Daily checksum of the input file.",
+  "expect": "reject"
+}

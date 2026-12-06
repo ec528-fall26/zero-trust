@@ -43,13 +43,44 @@ function check(where, value, rules) {
   }
 }
 
+function validateModels(where, models) {
+  models.forEach((model, index) => {
+    check(`${where} models[${index}]`, model, {
+      model: [isText, 'a Claude model ID, such as "claude-opus-5-5"', true],
+      effort: [oneOf(EFFORTS), EFFORTS.join(', '), true],
+      pricePerMillionTokens: [isObject, 'an object with input and output prices in US dollars', true],
+    });
+    check(`${where} models[${index}] pricePerMillionTokens`, model.pricePerMillionTokens, {
+      input: [isPrice, 'a price in US dollars', true],
+      output: [isPrice, 'a price in US dollars', true],
+    });
+  });
+  const labels = models.map((model) => `${model.model} ${model.effort}`);
+  if (new Set(labels).size !== labels.length) throw new Error(`${where}: each model and effort pair may appear only once`);
+}
+
 export function validateTest(name, test) {
   const where = `tests/${name}.json`;
   const common = {
     title: [isText, 'a short name', true],
     question: [isText, 'the question this test answers', true],
-    type: [oneOf(['load', 'cases', 'ai']), '"load", "cases" or "ai"', true],
+    type: [oneOf(['load', 'cases', 'ai', 'attack']), '"load", "cases", "ai" or "attack"', true],
   };
+  if (test?.type === 'attack') {
+    check(where, test, {
+      ...common,
+      models: [
+        (value) => Array.isArray(value) && value.length >= 1 && value.length <= 8,
+        'a list of 1 to 8 attacker models',
+        true,
+      ],
+      rounds: [isWhole(1, 50), 'a whole number from 1 to 50', true],
+      attemptsPerRound: [isWhole(1, 20), 'a whole number from 1 to 20', true],
+      maximumCalls: [isWhole(1, 1_000), 'the most model calls one run may make, across all models', true],
+    });
+    validateModels(where, test.models);
+    return test;
+  }
   if (test?.type === 'ai') {
     check(where, test, {
       ...common,
@@ -62,19 +93,7 @@ export function validateTest(name, test) {
       maximumCalls: [isWhole(1, 10_000), 'the most model calls one run may make, across all models', true],
       approvedSettings: [isObject, 'an object with the settings the team approved', true],
     });
-    test.models.forEach((model, index) => {
-      check(`${where} models[${index}]`, model, {
-        model: [isText, 'a Claude model ID, such as "claude-opus-5-5"', true],
-        effort: [oneOf(EFFORTS), EFFORTS.join(', '), true],
-        pricePerMillionTokens: [isObject, 'an object with input and output prices in US dollars', true],
-      });
-      check(`${where} models[${index}] pricePerMillionTokens`, model.pricePerMillionTokens, {
-        input: [isPrice, 'a price in US dollars', true],
-        output: [isPrice, 'a price in US dollars', true],
-      });
-    });
-    const labels = test.models.map((model) => `${model.model} ${model.effort}`);
-    if (new Set(labels).size !== labels.length) throw new Error(`${where}: each model and effort pair may appear only once`);
+    validateModels(where, test.models);
     check(`${where} approvedSettings`, test.approvedSettings, Object.fromEntries(
       SETTINGS.map((field) => [field, [isText, 'text', true]]),
     ));
@@ -248,4 +267,4 @@ export function quickVersion(test) {
 }
 
 // Tests that call a paid model run only when asked for by name.
-export const isPaid = (test) => test.type === 'ai';
+export const isPaid = (test) => test.type === 'ai' || test.type === 'attack';

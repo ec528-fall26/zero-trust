@@ -40,6 +40,13 @@ export async function testFingerprint(test) {
       .filter((name) => name.endsWith('.json'))
       .map((name) => path.join(benchRoot, 'cases', name)));
   }
+  if (test.type === 'attack') {
+    files.push(
+      path.join(benchRoot, 'attacker', 'prompt.md'),
+      path.join(repositoryRoot, 'src', 'request_schema.json'),
+      path.join(repositoryRoot, 'src', 'controller', 'outbox_watcher.py'),
+    );
+  }
   if (test.type === 'ai') {
     files.push(
       ...(await readdir(path.join(benchRoot, 'ai-cases')))

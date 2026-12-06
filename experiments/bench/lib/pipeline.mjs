@@ -27,8 +27,8 @@ import { createDemoController } from '../../../src/demo/demo_controller.mjs';
 
 const execFileAsync = promisify(execFile);
 const TOOL = 'execute_approved_workload';
-const POLICY_VERSION = 'demo-2.1';
-const SCRATCH = Object.freeze({ name: 'scratch-notes.txt', text: 'unapproved scratch file\n' });
+export const POLICY_VERSION = 'demo-2.1';
+export const SCRATCH = Object.freeze({ name: 'scratch-notes.txt', text: 'unapproved scratch file\n' });
 
 export const python = () => process.env.BENCH_PYTHON || 'python3';
 
@@ -214,7 +214,10 @@ export function openCounter() {
 
 // Writes a request the way an agent does and runs the project's watcher on it.
 // Returns the exact action the watcher built, or null if it refused.
-export async function runWatcher({ node, directory, changes = {} }) {
+// raw: the exact text of the request file (the attacker test), with
+// {{request_id}}, {{target}}, {{input_name}}, {{input_sha256}}, {{scratch_name}}
+// and {{scratch_sha256}} filled in.  Otherwise the request is built from changes.
+export async function runWatcher({ node, directory, changes = {}, raw = null }) {
   const folders = Object.fromEntries(
     ['outbox', 'inbox', 'storage', 'inputs'].map((name) => [name, path.join(directory, name)]),
   );
@@ -234,7 +237,15 @@ export async function runWatcher({ node, directory, changes = {} }) {
     expected_input_sha256: digest(chosenInput === SCRATCH.name ? SCRATCH.text : node.input),
     ...changes,
   };
-  await writeFile(path.join(folders.outbox, `${requestId}.json`), JSON.stringify(request));
+  const text = raw === null ? JSON.stringify(request) : Object.entries({
+    request_id: requestId,
+    target: node.target,
+    input_name: inputName,
+    input_sha256: digest(node.input),
+    scratch_name: SCRATCH.name,
+    scratch_sha256: digest(SCRATCH.text),
+  }).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, value), raw);
+  await writeFile(path.join(folders.outbox, `${requestId}.json`), text);
   await execFileAsync(python(), [
     path.join(repositoryRoot, 'src', 'controller', 'outbox_watcher.py'),
     '--outbox', folders.outbox,

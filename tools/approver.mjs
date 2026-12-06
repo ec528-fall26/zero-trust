@@ -8,6 +8,9 @@
 //       Shows exactly what would be approved, after recomputing its hashes.
 //   node tools/approver.mjs sign request.json [--out signoff.json] [--yes]
 //       Signs the request after you confirm the action hash.
+//   Add --approved settings.json to review or sign to also see a field-by-field
+//   comparison with the team's approved settings (tools/approval_diff.mjs).
+//   The comparison only informs you; it never signs or approves anything.
 import crypto from 'node:crypto';
 import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -21,6 +24,7 @@ import {
   reviewApprovalRequest,
   validateApproverRecord,
 } from '../src/controller/approver_signoff.mjs';
+import { compareToApproved, describeComparison } from './approval_diff.mjs';
 import { describeReview as describe } from './approval_view.mjs';
 
 const KEY_FILE = 'approver-key.pem';
@@ -74,8 +78,16 @@ async function readRequest(file) {
   return JSON.parse(await readFile(file, 'utf8'));
 }
 
+async function helperText(args, review) {
+  const file = option(args, '--approved');
+  if (!file) return '';
+  const approved = JSON.parse(await readFile(file, 'utf8'));
+  return `\n${describeComparison(compareToApproved(review.action, approved))}`;
+}
+
 async function reviewCommand(args) {
-  process.stdout.write(describe(reviewApprovalRequest(await readRequest(args[0]))));
+  const review = reviewApprovalRequest(await readRequest(args[0]));
+  process.stdout.write(describe(review) + await helperText(args, review));
 }
 
 async function sign(args) {
@@ -89,7 +101,9 @@ async function sign(args) {
   if (review.expires_at && Date.parse(review.expires_at) <= Date.now()) {
     throw new Error('this approval request has expired');
   }
-  process.stdout.write(`You are approving as ${record.name} (${record.approver_id}).\n\n${describe(review)}\n`);
+  process.stdout.write(
+    `You are approving as ${record.name} (${record.approver_id}).\n\n${describe(review)}${await helperText(args, review)}\n`,
+  );
   if (!args.includes('--yes')) {
     const prompt = createInterface({ input: process.stdin, output: process.stdout });
     const typed = (await prompt.question('To approve, type the first 8 hex characters of the action hash: ')).trim();
