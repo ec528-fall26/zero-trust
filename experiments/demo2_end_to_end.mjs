@@ -19,6 +19,7 @@ import { loadRoster } from '../src/controller/approver_signoff.mjs';
 import { createDemoController } from '../src/demo/demo_controller.mjs';
 import { awsFixtureApprovers } from './approver_fixture.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
+import { mailboxFromArguments } from '../src/controller/approval_mailbox.mjs';
 import {
   agentKind, profileArguments, requireCredential, resolveClaude, runAgent, stageAgent,
 } from './model_agent_runner.mjs';
@@ -225,7 +226,8 @@ function scenarioRecord(name, expected, snapshot, passed, startedAt) {
 
 async function runExperiment() {
   const outputPath = path.resolve(
-    process.argv.slice(2).find((argument, index, all) => !argument.startsWith('--') && all[index - 1] !== '--agent')
+    process.argv.slice(2).find((argument, index, all) => !argument.startsWith('--')
+      && !['--agent', '--mailbox'].includes(all[index - 1]))
       || path.join(repositoryRoot, 'results', HUMAN_APPROVERS ? 'demo3-end-to-end-human.json' : 'demo2-end-to-end.json'),
   );
   const python = process.env.PYTHON_BIN || 'python3';
@@ -458,10 +460,11 @@ async function runExperiment() {
     let humanApprovals = null;
     if (HUMAN_APPROVERS) {
       const request = controller.approvalRequest();
-      const exchange = await publishApprovalRequest(path.join(repositoryRoot, 'build', 'approvals'), request);
+      const mailbox = await mailboxFromArguments(process.argv.slice(2), path.join(repositoryRoot, 'build', 'approvals'));
+      await publishApprovalRequest(mailbox, request, { program: 'demo2_end_to_end' });
       mark('emilia_approval_requested', 'pending', { receipt_id: request.receipt_id });
-      process.stdout.write(approvalInstructions(exchange, request.expires_at));
-      humanApprovals = await collectTwoApprovals(controller, exchange.inbox, Date.parse(request.expires_at), {
+      process.stdout.write(approvalInstructions(mailbox, request));
+      humanApprovals = await collectTwoApprovals(controller, mailbox, request, {
         log: (line) => process.stdout.write(line),
         afterFirst: pendingAfterOne,
       });

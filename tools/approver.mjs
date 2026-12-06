@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // Approver tool: each person runs this on their own machine.
+// For everyday approvals use the approver console (tools/approver-console.mjs),
+// which reads requests from the approval mailbox and sends answers back.  This
+// command-line tool stays as a fallback and for enrolling a key.
 //
 //   node tools/approver.mjs keygen --role security --name "Kim Wong"
 //       Creates a P-256 key in ~/.ec528-approver (private key never leaves it)
@@ -24,6 +27,7 @@ import {
   reviewApprovalRequest,
   validateApproverRecord,
 } from '../src/controller/approver_signoff.mjs';
+import { MAILBOX_REQUEST_SCHEMA } from '../src/controller/approval_mailbox.mjs';
 import { compareToApproved, describeComparison } from './approval_diff.mjs';
 import { describeReview as describe } from './approval_view.mjs';
 
@@ -75,7 +79,9 @@ async function keygen(args) {
 
 async function readRequest(file) {
   if (!file) throw new Error('give the approval request file');
-  return JSON.parse(await readFile(file, 'utf8'));
+  const document = JSON.parse(await readFile(file, 'utf8'));
+  // A file copied out of the approval mailbox wraps the request.
+  return document?.schema === MAILBOX_REQUEST_SCHEMA ? document.request : document;
 }
 
 async function helperText(args, review) {

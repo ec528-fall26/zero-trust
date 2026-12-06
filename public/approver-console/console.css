@@ -1,0 +1,116 @@
+/* Approver console.  Same palette as the demo dashboard (public/demo.html). */
+:root {
+  --bg: #05070c;
+  --panel: #0a101a;
+  --panel-2: #0f1724;
+  --line: #1b2636;
+  --text: #e8ecf2;
+  --muted: #94a3b8;
+  --accent: #4da3ff;
+  --gold: #b8913a;
+  --ok: #3ddc97;
+  --bad: #ff5c5c;
+  --warn: #f5a800;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 "Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+[hidden] { display: none !important; }
+h1 { font-size: 24px; font-weight: 500; margin: 0; }
+h2 { font-size: 20px; font-weight: 500; margin: 0 0 8px; }
+h3 { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 20px 0 6px; }
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.quiet { background: transparent; }
+button.danger { color: var(--bad); }
+button.approve { background: #0f3b2a; border-color: var(--ok); color: #d9fbe9; font-weight: 600; }
+button.deny { background: #3d1212; border-color: var(--bad); color: #ffe1e1; font-weight: 600; }
+code, pre, .mono { font-family: var(--mono); font-size: 13px; }
+
+.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.who { margin: 2px 0 0; color: var(--muted); }
+.connection { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--bad); }
+
+.banner { margin: 12px 28px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid; }
+.banner.bad { border-color: var(--bad); background: #2a0d0d; }
+.banner.warn { border-color: var(--warn); background: #2a2108; }
+.banner.ok { border-color: var(--ok); background: #0b2a1e; }
+
+.tabs { display: flex; gap: 4px; padding: 12px 28px 0; border-bottom: 1px solid var(--line); }
+.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 10px 14px; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.count { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--panel-2); font-size: 12px; text-align: center; }
+#tab-inbox .count.has { background: var(--accent); color: #031021; font-weight: 700; }
+
+.layout { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 0; min-height: calc(100vh - 140px); }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+.list { border-right: 1px solid var(--line); padding: 12px; }
+.list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list-tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.hint { color: var(--muted); font-size: 13px; }
+.item {
+  width: 100%; text-align: left; display: grid; gap: 4px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+}
+.item.selected { border-color: var(--accent); background: var(--panel-2); }
+.item .headline { font-weight: 600; }
+.item .meta { color: var(--muted); font-size: 13px; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+.badge.ok { border-color: var(--ok); color: var(--ok); }
+.badge.bad { border-color: var(--bad); color: var(--bad); }
+.badge.warn { border-color: var(--warn); color: var(--warn); }
+.badge.info { border-color: var(--accent); color: var(--accent); }
+.empty { color: var(--muted); padding: 24px 12px; }
+
+.detail { padding: 22px 30px 60px; max-width: 980px; }
+.detail .headline { font-size: 22px; font-weight: 600; margin: 4px 0 10px; }
+.detail .unrecognized { color: var(--bad); }
+.summary { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.summary li { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel); margin-top: 8px; }
+.box.unsigned { border-style: dashed; }
+.box.unsigned .label { color: var(--warn); font-size: 13px; }
+.warnings li { color: var(--warn); }
+.actions { display: flex; gap: 12px; margin: 22px 0 8px; flex-wrap: wrap; align-items: center; }
+.actions .why { color: var(--muted); font-size: 14px; }
+.countdown { font-variant-numeric: tabular-nums; }
+.countdown.soon { color: var(--warn); }
+table.compare { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.compare th, table.compare td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+table.compare td.different, table.compare td.missing { color: var(--bad); font-weight: 600; }
+details.technical { margin-top: 26px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+details.technical > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }
+details.technical .inside { padding: 0 14px 14px; }
+pre { background: #03060b; border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copied { color: var(--ok); margin-left: 10px; font-size: 14px; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; max-width: 620px; width: calc(100% - 32px); padding: 22px 24px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+dialog ul { padding-left: 20px; }
+.confirm-headline { font-weight: 600; }
+.confirm-note { color: var(--muted); font-size: 14px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }

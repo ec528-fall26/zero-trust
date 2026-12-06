@@ -14,6 +14,7 @@ import {
   createApprovalRequest,
   createSignoff,
   validateRoster,
+  verifyDenial,
   verifySignoff,
 } from '../controller/approver_signoff.mjs';
 import { SECURITY_PARAMETERS } from '../security_parameters.mjs';
@@ -204,6 +205,10 @@ export async function createDemoController(options) {
   const approverByKeyId = new Map(approvers.map((approver) => [approver.keyId, approver]));
   const approvals = new Set();
   const humanSignoffs = new Map();
+  // Signed denials, by approver id.  They never authorize anything; they only
+  // close the request once two approvals can no longer be reached.
+  const humanDenials = new Map();
+  let approvalDenied = false;
   let approvalRequestRecord = null;
   const events = [];
   const rpId = DEMO_RP_ID;
@@ -342,7 +347,10 @@ export async function createDemoController(options) {
       action_hash: approvalActionHash(action),
       approvals: [...approvals],
       required_approvals: 2,
-      approval_status: approvalExpired ? 'expired' : (receipt ? 'approved' : 'pending'),
+      approval_status: approvalDenied
+        ? 'denied'
+        : (approvalExpired ? 'expired' : (receipt ? 'approved' : 'pending')),
+      denials: [...humanDenials.keys()].map((id) => approvers.find((entry) => entry.id === id)?.role),
       approval_expires_at: approvalExpiresAt === null
         ? null
         : new Date(approvalExpiresAt).toISOString(),
@@ -385,12 +393,14 @@ export async function createDemoController(options) {
     if (roster === null) throw new Error('signoffs are only accepted with an approver roster');
     if (approvalRequestRecord === null) return rejectSignoff('no_pending_request');
     if (receipt !== null) return rejectSignoff('quorum_already_reached');
+    if (approvalDenied) return rejectSignoff('approval_denied');
     if (approvalWindowExpired()) return rejectSignoff('approval_window_expired');
     const approver = approverByKeyId.get(envelope?.signoff?.approver_key_id);
     if (!approver) return rejectSignoff('approver_not_enrolled');
     const failure = verifySignoff(envelope, approvalRequestRecord, approver.record);
     if (failure) return rejectSignoff(failure, { role: approver.role });
     if (humanSignoffs.has(approver.id)) return rejectSignoff('duplicate_approver', { role: approver.role });
+    if (humanDenials.has(approver.id)) return rejectSignoff('approver_already_denied', { role: approver.role });
     humanSignoffs.set(approver.id, envelope.signoff);
     approvals.add(approver.role);
     events.push({ stage: 'emilia', outcome: 'approved', role: approver.role, at: new Date(now()).toISOString() });
@@ -402,6 +412,32 @@ export async function createDemoController(options) {
         createdAt: receiptCreatedAt || new Date(now()).toISOString(),
       });
       events.push({ stage: 'emilia', outcome: 'receipt-issued', at: new Date(now()).toISOString() });
+    }
+    return { accepted: true, reason: null, snapshot: snapshot() };
+  }
+
+  // A person refuses the request.  Once the people who have not refused can no
+  // longer reach the threshold, the request is closed as denied and no further
+  // signoff is accepted.  One denial alone does not veto a 2-of-3 request.
+  function submitDenial(envelope) {
+    if (roster === null) throw new Error('denials are only accepted with an approver roster');
+    if (approvalRequestRecord === null) return rejectSignoff('no_pending_request');
+    if (receipt !== null) return rejectSignoff('quorum_already_reached');
+    if (approvalDenied) return rejectSignoff('approval_denied');
+    if (approvalWindowExpired()) return rejectSignoff('approval_window_expired');
+    const approver = approverByKeyId.get(envelope?.denial?.approver_key_id);
+    if (!approver) return rejectSignoff('approver_not_enrolled');
+    const failure = verifyDenial(envelope, approvalRequestRecord, approver.record);
+    if (failure) return rejectSignoff(failure, { role: approver.role });
+    if (humanSignoffs.has(approver.id)) return rejectSignoff('approver_already_approved', { role: approver.role });
+    if (humanDenials.has(approver.id)) return rejectSignoff('duplicate_approver', { role: approver.role });
+    humanDenials.set(approver.id, envelope.denial);
+    events.push({ stage: 'emilia', outcome: 'denied', role: approver.role, at: new Date(now()).toISOString() });
+    const threshold = approvalRequestRecord.claim.quorum.threshold;
+    const stillPossible = approvalRequestRecord.claim.quorum.signers.length - humanDenials.size;
+    if (stillPossible < threshold) {
+      approvalDenied = true;
+      events.push({ stage: 'emilia', outcome: 'request-denied', at: new Date(now()).toISOString() });
     }
     return { accepted: true, reason: null, snapshot: snapshot() };
   }
@@ -471,6 +507,7 @@ export async function createDemoController(options) {
     execute,
     policy,
     snapshot,
+    submitDenial,
     submitSignoff,
   });
 }

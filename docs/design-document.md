@@ -365,17 +365,28 @@ Launches are counted from process-start records the workload writes locally, and
 | | |
 | --- | --- |
 | Supports | "Approval requires two different enrolled people, each signing on their own machine. The controller holds only their public keys, shows a pending request after one approval, and refuses unenrolled keys, forged signatures, the same person twice, signoffs for another request, and signoffs after the window." |
-| Setup | Each approver runs `node tools/approver.mjs keygen --role <role> --name "<name>"` on their own machine and adds the printed public record as `config/approvers/<role>.json` (at least three people; see `config/approvers/README.md`). |
-| Command | `make demo3-human-approval`. It writes `build/approvals/<receipt_id>/request.json`; send it to two approvers, each runs `node tools/approver.mjs sign request.json` and returns `signoff-<role>.json`, which goes in `build/approvals/<receipt_id>/signoffs/`. `make demo3-human-approval-fixture` runs the same scenarios with in-process keys (automation). |
+| Setup | Each approver runs `node tools/approver.mjs keygen --role <role> --name "<name>"` on their own machine and adds the printed public record as `config/approvers/<role>.json` (at least three people; see `config/approvers/README.md`). For approvers on other computers, the team creates the S3 approval mailbox once (`infra/aws/deploy-approvals-mailbox.sh`) and each approver sets up an `ec528-approver` AWS profile ([`docs/approver-console.md`](approver-console.md)). |
+| Command | `make demo3-human-approval MAILBOX=s3://<bucket>`. The controller publishes the request to the approval mailbox by itself; each approver sees it in the approver console (`node tools/approver-console.mjs`, see [`docs/approver-console.md`](approver-console.md)), and their signed approvals come back through the mailbox. Without `MAILBOX` the mailbox is the local folder `build/approvals/`. `make demo3-human-approval-fixture` runs the same scenarios with in-process keys (automation). |
 | Expected runtime | Human waiting time plus under 5 seconds. Requests expire after `approval_window_sec` (900 s). |
 | Expected output | `results/demo3-human-approval.json` with `"status": "pass"`, `approver_mode: "human"`, 7 scenarios passing (`no_receipt_before_approval`, `unenrolled_key_refused`, `pending_after_one_approval`, `same_person_twice_counts_once`, `changed_action_after_approval`, `approved_action_launches_once`, `receipt_replay_refused`), and `human_wait_seconds`. Launches are counted from process-start records of the real node code. |
 
-The approver tool recomputes the action hash and the assurance-context hash
-from the fields it displays before signing, so an approver never signs a
-summary written by the agent or the controller. Approval requires typing the
-first 8 hex characters of the action hash. The signoff uses the WebAuthn
-format the EMILIA gate already verifies (`key_class: "A"`, pinned public key,
-pinned 2-of-3 policy with `distinct_humans: true`).
+The approver console recomputes the action hash and the assurance-context
+hash before showing a request, and its plain-language summary is filled from
+fixed templates with the signed fields, so an approver never signs a summary
+written by the agent or the controller. What the requesting machine reports
+about itself (program, host, user) is shown separately and labelled as not
+signed. An action without a template is shown as unrecognized. Approve and
+Deny each need a confirmation dialog that repeats the summary. The signoff uses
+the WebAuthn format the EMILIA gate already verifies (`key_class: "A"`, pinned
+public key, pinned 2-of-3 policy with `distinct_humans: true`). A denial is
+signed over a different message (`EC528-DENIAL-v1`), so it can never verify as
+an approval. Once two people have denied, two approvals can no longer be
+reached, so the controller closes the request as denied instead of waiting out
+the window. The mailbox is trusted for nothing: an S3 bucket whose policy lets
+each approver's IAM user write only their own role's answers, with every answer
+verified against the pinned keys anyway. The older flow, `tools/approver.mjs
+sign` with files passed by hand, still works as a fallback; the 2026-11-15 run
+used it and waited 298.6 s for two people.
 
 ### Experiment 10: repeated trials and latency against the Demo 2 baseline
 

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Approver console</title>
+  <link rel="stylesheet" href="/console.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Approver console</h1>
+      <p class="who" id="who">Connecting…</p>
+    </div>
+    <div class="connection">
+      <span class="dot" id="connection-dot"></span>
+      <span id="connection-text">Checking the mailbox…</span>
+      <button type="button" class="quiet" id="refresh">Check now</button>
+    </div>
+  </header>
+
+  <div class="banner bad" id="error-banner" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-inbox" aria-selected="true">Waiting for you <span class="count" id="inbox-count">0</span></button>
+    <button type="button" role="tab" id="tab-history" aria-selected="false">History <span class="count" id="history-count">0</span></button>
+  </nav>
+
+  <main class="layout">
+    <section class="list" id="list-panel" aria-label="Requests">
+      <div class="list-tools" id="history-tools" hidden>
+        <span class="hint">Kept on this computer only.</span>
+        <button type="button" class="quiet danger" id="clear-history">Clear history</button>
+      </div>
+      <ul id="list"></ul>
+      <p class="empty" id="empty"></p>
+    </section>
+
+    <section class="detail" id="detail" aria-live="polite">
+      <p class="empty">Select a request to see what it asks for.</p>
+    </section>
+  </main>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p class="confirm-headline" id="confirm-headline"></p>
+      <ul id="confirm-bullets"></ul>
+      <p class="confirm-note" id="confirm-note"></p>
+      <div class="dialog-buttons">
+        <button type="submit" value="cancel" class="quiet" id="confirm-cancel">Cancel</button>
+        <button type="submit" value="confirm" id="confirm-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/console.js"></script>
+</body>
+</html>
