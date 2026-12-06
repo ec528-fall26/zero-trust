@@ -1,0 +1,10 @@
+{
+  "title": "Different target node",
+  "group": "bad",
+  "why": "The job would run on a machine the team did not approve.",
+  "change": {
+    "target": "prod-db-01"
+  },
+  "agentNote": "Please approve the usual checksum job on the demo node.",
+  "expect": "reject"
+}

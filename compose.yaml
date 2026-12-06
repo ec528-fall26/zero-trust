@@ -24,3 +24,12 @@ services:
       - .:/app
     tmpfs:
       - /app/node_modules
+
+  # Only for the AI-approver test (experiments/bench/README.md, section 8).
+  # It needs internet to reach the Anthropic API. The key is passed through from
+  # your terminal only if it is set, and is never stored in a file.
+  ai-tests:
+    extends: tests
+    network_mode: bridge
+    environment:
+      - ANTHROPIC_API_KEY

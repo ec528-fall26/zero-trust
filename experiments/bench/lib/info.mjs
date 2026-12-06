@@ -40,6 +40,15 @@ export async function testFingerprint(test) {
       .filter((name) => name.endsWith('.json'))
       .map((name) => path.join(benchRoot, 'cases', name)));
   }
+  if (test.type === 'ai') {
+    files.push(
+      ...(await readdir(path.join(benchRoot, 'ai-cases')))
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => path.join(benchRoot, 'ai-cases', name)),
+      path.join(benchRoot, 'ai-approver', 'prompt.md'),
+      path.join(repositoryRoot, 'tools', 'approval_view.mjs'),
+    );
+  }
   const hash = crypto.createHash('sha256').update(JSON.stringify(test));
   for (const file of files.sort()) {
     hash.update(`\0${path.relative(benchRoot, file)}\0`);

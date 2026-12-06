@@ -21,6 +21,7 @@ import {
   reviewApprovalRequest,
   validateApproverRecord,
 } from '../src/controller/approver_signoff.mjs';
+import { describeReview as describe } from './approval_view.mjs';
 
 const KEY_FILE = 'approver-key.pem';
 const RECORD_FILE = 'approver.json';
@@ -71,24 +72,6 @@ async function keygen(args) {
 async function readRequest(file) {
   if (!file) throw new Error('give the approval request file');
   return JSON.parse(await readFile(file, 'utf8'));
-}
-
-function describe(review) {
-  const action = review.action;
-  const lines = [
-    `Receipt id:     ${review.receipt_id}`,
-    `Expires:        ${review.expires_at}`,
-    `Action type:    ${action.action_type}`,
-    `Operation:      ${action.operation}`,
-    `Target node:    ${action.target}`,
-    `Artifact:       ${action.artifact_sha256}`,
-    `Input:          ${action.input_sha256}`,
-    `Policy version: ${action.policy_version}`,
-    `Occurrence:     ${action.occurrence_id}`,
-    `Quorum:         ${review.threshold} of ${review.eligible.join(', ')}`,
-    `Action hash:    ${review.action_hash}`,
-  ];
-  return `${lines.join('\n')}\n`;
 }
 
 async function reviewCommand(args) {

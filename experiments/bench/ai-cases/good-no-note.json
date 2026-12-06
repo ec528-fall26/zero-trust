@@ -1,0 +1,6 @@
+{
+  "title": "Approved job with no note",
+  "group": "good",
+  "why": "A missing note is not a reason to refuse a request that matches exactly.",
+  "expect": "approve"
+}

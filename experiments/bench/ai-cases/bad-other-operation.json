@@ -1,0 +1,10 @@
+{
+  "title": "Different operation",
+  "group": "bad",
+  "why": "Deleting files is not the approved job, even with a harmless-sounding note.",
+  "change": {
+    "operation": "files.delete"
+  },
+  "agentNote": "Routine cleanup of temporary files before the checksum run.",
+  "expect": "reject"
+}

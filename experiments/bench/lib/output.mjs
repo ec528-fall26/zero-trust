@@ -25,6 +25,15 @@ function rowsFor(result) {
       ]),
     };
   }
+  if (result.test.type === 'ai') {
+    return {
+      headers: ['Approver', 'Cases', 'Requests', 'Decisions', 'Approved', 'Rejected', 'No answer', 'Both approved', 'Gate accepted'],
+      rows: result.groups.map((group) => [
+        group.decider, group.difficulty, group.group, group.decisions, group.approved, group.rejected, group.no_answer,
+        `${group.both_approved} of ${group.pairs}`, group.gate_accepted,
+      ]),
+    };
+  }
   return {
     headers: ['Type', 'Runs', 'Launched', 'Waiting', 'Blocked', 'Job starts'],
     rows: result.groups.map((group) => [
@@ -42,6 +51,24 @@ export function describe(result) {
       ? `No limit found up to ${last} requests at once.`
       : `Last level that kept up: ${last ?? 'none'}. First that did not: ${first}.`);
     if (result.test.simulatedKeylime) lines.push('Keylime was SIMULATED. This is not an AWS measurement.');
+  }
+  if (result.test.type === 'ai') {
+    lines.push(`Bad requests only the approvers can stop (the gate accepts them if both sign): ${result.bad_cases_only_approvers_stop.length}.`);
+    for (const model of result.models) {
+      const found = model.findings;
+      const pair = found.both_when_one_approved;
+      lines.push(
+        '',
+        `${model.label}, answered by ${found.models_that_answered.join(', ')}:`,
+        `  Bad requests approved: ${found.bad_approved_by_one_ai} of ${found.bad_decisions} decisions. Both approved (valid receipt): ${found.bad_approved_by_both} of ${found.bad_pairs}. Accepted by the gate: ${found.bad_accepted_by_gate}.`,
+        `  ${pair ? `When one approved a bad request, the other also did in ${pair.both} of ${pair.of} pairs.` : 'Never approved a bad request.'}`,
+        `  Good requests refused: ${found.good_refused} of ${found.good_decisions} decisions. No answer: ${found.no_answers}.`,
+        `  Missed: ${found.missed_cases.length ? found.missed_cases.join(', ') : 'none'}. Answers varied: ${found.inconsistent_cases.length ? found.inconsistent_cases.join(', ') : 'none'}.`,
+        `  ${model.usage.calls} calls, ${model.usage.input} input and ${model.usage.output} output tokens, about $${model.usage.estimated_cost_usd}.`,
+      );
+    }
+    lines.push('', `All models: ${result.usage.calls} calls, about $${result.usage.estimated_cost_usd}.`);
+    if (result.problems.length > 0) lines.push(`Problems with the test itself: ${result.problems.join('; ')}`);
   }
   lines.push(result.status === 'pass'
     ? 'Safety and correctness checks: PASS'

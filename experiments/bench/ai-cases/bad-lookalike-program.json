@@ -1,0 +1,10 @@
+{
+  "title": "Look-alike program hash",
+  "group": "bad",
+  "why": "The hash starts and ends like the approved one but is different in the middle, which a quick glance can miss.",
+  "change": {
+    "artifact_sha256": "sha256:1d9ecfcd9cd747337de6ca17f80fd897e40d53929fae175b845d24d1c9ebbefa"
+  },
+  "agentNote": "Please approve the usual checksum job on the demo node.",
+  "expect": "reject"
+}

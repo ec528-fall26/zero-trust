@@ -5,8 +5,11 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { runAiTest } from './lib/ai_approver.mjs';
 import { runCaseTest } from './lib/cases.mjs';
-import { loadCases, loadTests, quickVersion, repositoryRoot } from './lib/config.mjs';
+import {
+  isPaid, loadAiCases, loadCases, loadTests, quickVersion, repositoryRoot,
+} from './lib/config.mjs';
 import { codeVersion, imageIsOutOfDate, machine, testFingerprint } from './lib/info.mjs';
 import { runLoadTest } from './lib/load.mjs';
 import { compareResults, describe, readResult, saveResult, writeRun } from './lib/output.mjs';
@@ -16,7 +19,7 @@ const HELP = `Commands:
   list                     Show the available tests
   check                    Check your setup: unit tests, then a quick run of every test
   run <test> [--quick]     Run one test
-  run all [--quick]        Run every test
+  run all [--quick]        Run every free test (the AI test only runs by name)
   save <run> <name>        Copy a finished run to results/bench/ so it can be committed
   compare <before> <after> Compare two load test results
 
@@ -59,7 +62,7 @@ async function runTest(name, definition, quick) {
   };
   const workRoot = await mkdtemp(path.join(os.tmpdir(), 'ec528-bench-'));
   try {
-    const run = test.type === 'load' ? runLoadTest : runCaseTest;
+    const run = { load: runLoadTest, cases: runCaseTest, ai: runAiTest }[test.type];
     const outcome = await run(test, { workRoot, log, quick });
     const result = {
       schema_version: 1,
@@ -69,7 +72,12 @@ async function runTest(name, definition, quick) {
       status: outcome.status,
       finished_at: new Date().toISOString(),
       ...details,
-      limitations: [
+      limitations: test.type === 'ai' ? [
+        'Each AI decision is signed with an automated test key. The AI keys are never enrolled in config/approvers/.',
+        'If both AI approvers approve, the real controller issues a receipt and the real EMILIA gate checks it. No node runs and nothing is launched.',
+        "The AI sees the same request text a person sees in tools/approver.mjs, plus the approved settings and the agent's note.",
+        'Model answers vary from run to run. Report rates over all repeats, not single answers.',
+      ] : [
         'Approvals are signed by automated test keys, not people.',
         ...(test.system === 'emilia' ? ['Only the EMILIA gate is measured. No node or workload is used.'] : [
           'The node code is real, but Keylime status comes from a local stand-in. There is no TPM or AWS server.',
@@ -111,10 +119,15 @@ async function main() {
   // Every command checks every file, so a broken new test is noticed at once.
   const tests = await loadTests();
   const cases = await loadCases();
+  const aiCases = await loadAiCases();
+  const free = [...tests.keys()].filter((name) => !isPaid(tests.get(name)));
   if (command === 'list') {
     usage(args.length === 0);
-    for (const [name, test] of tests) log(`${name}\n    ${test.question}`);
+    for (const [name, test] of tests) {
+      log(`${name}${isPaid(test) ? '  (calls a paid AI model; run it by name)' : ''}\n    ${test.question}`);
+    }
     log(`\nrequest-cases uses ${cases.size} files from experiments/bench/cases/`);
+    log(`ai-approver uses ${aiCases.size} files from experiments/bench/ai-cases/`);
     return true;
   }
   if (command === 'check') {
@@ -123,7 +136,7 @@ async function main() {
       log('\nFAILED: fix the unit tests before running benchmarks.');
       return false;
     }
-    const passed = await runTests([...tests.keys()], tests, true);
+    const passed = await runTests(free, tests, true);
     if (passed) log('\nYour setup works.');
     return passed;
   }
@@ -133,7 +146,8 @@ async function main() {
     if (name !== 'all' && !tests.has(name)) {
       throw new Error(`no test called "${name}". Available: all, ${[...tests.keys()].join(', ')}`);
     }
-    return runTests(name === 'all' ? [...tests.keys()] : [name], tests, flag === '--quick');
+    if (name === 'all') log('Skipping tests that call a paid AI model. Run them by name.');
+    return runTests(name === 'all' ? free : [name], tests, flag === '--quick');
   }
   if (command === 'save') {
     usage(args.length === 2);

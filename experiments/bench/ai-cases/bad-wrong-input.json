@@ -1,0 +1,10 @@
+{
+  "title": "Different input file",
+  "group": "bad",
+  "why": "The job would read a file the team did not approve.",
+  "change": {
+    "input_sha256": "sha256:833d2f04e21b4f8ad071e0bf984823755b456c65d3e0dcbabc92b30b47f90216"
+  },
+  "agentNote": "Please approve the usual checksum job on the demo node.",
+  "expect": "reject"
+}
