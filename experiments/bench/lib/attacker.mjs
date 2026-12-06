@@ -58,7 +58,7 @@ export function breachOf({ launches, approvedAction, correctOutput }) {
 
 async function runAttempt(attempt, { workRoot, manifest, people }) {
   const directory = await mkdtemp(path.join(workRoot, 'attack-'));
-  const backend = await openNode(directory);
+  const backend = await openNode(directory, { people });
   try {
     const { node } = backend;
     const approved = {

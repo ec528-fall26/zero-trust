@@ -1,7 +1,8 @@
 // A complete Keylime node on this machine, for tests and local experiments.
 //
 // Real: the HTTP server, bearer token, MCP protocol and tool schemas, the
-// attest-and-deploy handler, permit verification, the launch ledger, and
+// attest-and-deploy handler, permit verification, the node's own check of the
+// approvers' signatures, the launch ledger, and
 // descriptor-bound process execution.  Stand-in: Keylime's status, served from
 // a local socket whose verdict, age and enrollment epoch the caller controls.
 // The workload appends a line to a file every time it runs, so launches are
@@ -12,13 +13,16 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
+import { createApproverFixture } from './approver_fixture.mjs';
 import { callNodeTool } from './node_client.mjs';
 import { createPermitFixture } from './permit_fixture.mjs';
+import { createApprovalVerifier, NODE_APPROVERS_SCHEMA } from '../src/keylime_mcp/approval_check.mjs';
 import { createAttestAndDeploy } from '../src/keylime_mcp/attest_and_deploy.mjs';
 import { createBootstrapTenant } from '../src/keylime_mcp/bootstrap_tenant.mjs';
 import { LaunchLedger } from '../src/keylime_mcp/launch_ledger.mjs';
 import { bearerTokenDigest, createKeylimeHttpServer } from '../src/keylime_mcp/mcp_http.mjs';
 import { PRE_ENROLLMENT_EPOCH } from '../src/keylime_mcp/permit.mjs';
+import { DEMO_ORIGIN, DEMO_RP_ID } from '../src/demo/demo_controller.mjs';
 
 export const LOCAL_TARGET = 'aws-keylime-demo-01';
 export const LOCAL_AGENT = 'd432fbb3-d2f1-4a97-9ef7-75bd81c00000';
@@ -48,23 +52,37 @@ export async function startLocalNode({
   rootDirectory = os.tmpdir(),
   statusDelayMilliseconds = 0,
   statusMaximumConnections = null,
+  // Public approver records the node pins.  Leave out to pin a fresh fixture
+  // set, available as node.approvers for signing receipts.
+  approverRecords = null,
 } = {}) {
   const root = await mkdtemp(path.join(rootDirectory, 'ec528-local-node-'));
   await chmod(root, 0o700);
   const launchesPath = path.join(root, 'launches');
   const artifact = Buffer.from(`#!/bin/sh\necho launched >> '${launchesPath}'\nexec sha256sum "$1"\n`);
   const input = Buffer.from('EC528 approved workload payload\n');
-  const permits = createPermitFixture({ target: LOCAL_TARGET, agentId: LOCAL_AGENT });
+  const approvers = approverRecords === null ? createApproverFixture() : null;
+  const permits = createPermitFixture({ target: LOCAL_TARGET, agentId: LOCAL_AGENT, approvers });
+  const approverPolicy = approvers?.nodePolicy ?? {
+    schema: NODE_APPROVERS_SCHEMA,
+    rp_id: DEMO_RP_ID,
+    allowed_origins: [DEMO_ORIGIN],
+    required: 2,
+    approvers: approverRecords,
+  };
   const node = {
     root,
     target: LOCAL_TARGET,
     agentId: LOCAL_AGENT,
     token: crypto.randomBytes(32).toString('hex'),
     permits,
+    approvers,
+    approverPolicy,
     bootstrapPermits: createPermitFixture({
       target: LOCAL_TARGET,
       agentId: LOCAL_AGENT,
       enrollmentEpoch: PRE_ENROLLMENT_EPOCH,
+      approvers,
     }),
     artifact,
     input,
@@ -120,6 +138,7 @@ export async function startLocalNode({
   // (Re)starts the MCP service.  The ledger directory persists across restarts,
   // exactly as /var/lib/ec528-launch-ledger does on the AWS node.
   async function start(overrides = {}) {
+    const approvalVerifier = createApprovalVerifier({ policy: approverPolicy });
     const handler = createAttestAndDeploy({
       statusSocket: node.statusPath,
       artifactPath: node.artifactPath,
@@ -129,12 +148,14 @@ export async function startLocalNode({
       policyVersion: 'demo-2.1',
       requiredOwnerUid: process.getuid(),
       permitVerifier: permits.verifier,
+      approvalVerifier,
       launchLedger: new LaunchLedger(node.ledgerPath),
       ...overrides,
     });
     const bootstrapHandler = createBootstrapTenant({
       socketPath: node.bootstrapPath,
       permitVerifier: node.bootstrapPermits.verifier,
+      approvalVerifier,
       timeoutMilliseconds: 2_000,
     });
     const server = createKeylimeHttpServer({
@@ -169,6 +190,13 @@ export async function startLocalNode({
       if (error.code === 'ENOENT') return 0;
       throw error;
     }
+  };
+  // What the controller sends after a 2-of-3 approval: a permit and the
+  // approvers' receipt, both for the same receipt id.  Only with node.approvers.
+  node.grant = (action, { tool = 'attest_and_deploy', ...options } = {}) => {
+    const kit = tool === 'bootstrap_keylime_tenant' ? node.bootstrapPermits : permits;
+    const [permit, receipt] = kit.approved(action, { tool, ...options });
+    return { permit, receipt };
   };
   node.call = (toolArguments, { name = 'attest_and_deploy', token = node.token } = {}) => (
     callNodeTool({ endpoint: node.endpoint, token, name, toolArguments, timeoutMilliseconds: 10_000 })

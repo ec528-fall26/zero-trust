@@ -79,7 +79,7 @@ function fixturePerson(role) {
 async function main() {
   if (process.platform !== 'linux') throw new Error('needs Linux for descriptor-bound execution');
   const workRoot = await mkdtemp(path.join(os.tmpdir(), 'ec528-human-approval-'));
-  const node = await startLocalNode({ rootDirectory: workRoot });
+  let node = null;
   const scenarios = [];
   const timeline = [];
   const mark = (stage, details = {}) => timeline.push({ stage, at: new Date().toISOString(), ...details });
@@ -93,6 +93,8 @@ async function main() {
     const roster = fixtureMode
       ? Object.values(fixtures).map((entry) => entry.record)
       : await loadRoster(rosterDirectory);
+    // The node pins the same approvers and checks their signatures itself.
+    node = await startLocalNode({ rootDirectory: workRoot, approverRecords: roster });
     const manifest = JSON.parse(await readFile(
       path.join(repositoryRoot, 'public', '.well-known', 'agent-actions.json'),
       'utf8',
@@ -207,7 +209,7 @@ async function main() {
     process.stdout.write(`\n${result.status}: ${scenarios.filter((s) => s.passed).length}/${scenarios.length} scenarios; wrote ${outputPath}\n`);
     if (result.status !== 'pass') process.exitCode = 1;
   } finally {
-    await node.stop();
+    await node?.stop();
     await rm(workRoot, { recursive: true, force: true });
   }
 }

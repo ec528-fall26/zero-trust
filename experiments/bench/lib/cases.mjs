@@ -10,7 +10,7 @@ import { digest } from '../../local_node.mjs';
 
 async function runCase(entry, { workRoot, manifest, people }) {
   const directory = await mkdtemp(path.join(workRoot, 'case-'));
-  const backend = await openNode(directory);
+  const backend = await openNode(directory, { people });
   try {
     const { node } = backend;
     const watched = await runWatcher({ node, directory, changes: entry.agentRequest });

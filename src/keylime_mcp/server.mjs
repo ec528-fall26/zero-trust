@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
+import { createApprovalVerifier } from './approval_check.mjs';
 import { createAttestAndDeploy } from './attest_and_deploy.mjs';
 import { createBootstrapTenant } from './bootstrap_tenant.mjs';
 import { booleanSetting, integerSetting } from './config.mjs';
@@ -58,6 +59,15 @@ async function main() {
     target: process.env.KEYLIME_TARGET,
     agentId: process.env.KEYLIME_AGENT_ID,
   });
+  // Nor without the approvers' public keys: the node checks their signatures itself.
+  const approverPolicyPath = requiredSetting('KEYLIME_APPROVERS_FILE');
+  let approverPolicy;
+  try {
+    approverPolicy = JSON.parse(await readFile(approverPolicyPath, 'utf8'));
+  } catch (error) {
+    throw new Error('KEYLIME_APPROVERS_FILE is not readable JSON', { cause: error });
+  }
+  const approvalVerifier = createApprovalVerifier({ policy: approverPolicy });
   const launchLedger = await new LaunchLedger(
     requiredSetting('KEYLIME_LAUNCH_LEDGER_DIR'),
   ).initialize();
@@ -70,6 +80,7 @@ async function main() {
     agentId: process.env.KEYLIME_AGENT_ID,
     policyVersion: await configuredPolicyVersion(),
     permitVerifier,
+    approvalVerifier,
     launchLedger,
     requireFreshAttestation: booleanSetting(
       process.env.KEYLIME_REQUIRE_FRESH_ATTESTATION,
@@ -94,6 +105,7 @@ async function main() {
   const bootstrapHandler = createBootstrapTenant({
     socketPath: process.env.KEYLIME_BOOTSTRAP_SOCKET || '/run/ec528/keylime-bootstrap.sock',
     permitVerifier,
+    approvalVerifier,
   });
   const server = createKeylimeHttpServer({ handler, bootstrapHandler, tokenDigest });
   await new Promise((resolve, reject) => {

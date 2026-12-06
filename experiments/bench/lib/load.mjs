@@ -27,6 +27,7 @@ async function runBatch(test, level, { workRoot, manifest, people }) {
   const backend = test.system === 'emilia'
     ? openCounter()
     : await openNode(directory, {
+      people,
       simulatedKeylime: test.simulatedKeylime,
       timeoutMilliseconds: test.timeLimitSeconds * 1_000,
     });

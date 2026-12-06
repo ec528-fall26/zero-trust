@@ -165,10 +165,14 @@ function requireLinux() {
 }
 
 // The real node code on this machine, with a stand-in for Keylime's status.
-export async function openNode(directory, { simulatedKeylime, timeoutMilliseconds = 20_000 } = {}) {
+// people: from createPeople().  The node pins the three enrolled approvers'
+// public keys and checks their signatures itself; the stranger is not pinned.
+export async function openNode(directory, { people, simulatedKeylime, timeoutMilliseconds = 20_000 } = {}) {
   requireLinux();
+  if (!people) throw new TypeError('openNode needs the approvers the node should pin');
   const node = await startLocalNode({
     rootDirectory: directory,
+    approverRecords: ['operator', 'security', 'reviewer'].map((role) => people[role].record),
     statusDelayMilliseconds: simulatedKeylime?.checkMilliseconds,
     statusMaximumConnections: simulatedKeylime?.maximumChecksAtOnce,
   });

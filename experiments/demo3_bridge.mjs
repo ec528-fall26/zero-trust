@@ -1,6 +1,7 @@
 // Experiment: Demo 3 bound, restart-safe handoff.
 //
 // Claim: a launch happens only for the exact action a 2-of-3 quorum approved,
+// checked by the node itself from the approvers' signatures,
 // on the enrolled node it was approved for, at most once.  Substituted
 // artifacts, inputs and targets, stale attestation, forged, expired or
 // old-epoch permits, replays, a 10-client race, a service restart and a lost
@@ -22,6 +23,7 @@ import { promisify } from 'node:util';
 
 import { digest, startLocalNode } from './local_node.mjs';
 import { callNodeTool } from './node_client.mjs';
+import { createApproverFixture, loadApproverFixture } from './approver_fixture.mjs';
 import { createPermitFixture, permitKitFromPrivateKey } from './permit_fixture.mjs';
 import { createKeylimeMcpHandler } from '../src/controller/keylime_mcp_client.mjs';
 import {
@@ -41,8 +43,8 @@ const outputPath = path.resolve(
 const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 const COMMON_LIMITATIONS = [
-  'The three EMILIA approver keys are ephemeral demo keys on one machine.',
-  'The node verifies the controller\'s permit signature, not the approvers\' signatures.',
+  'The three approver keys are fixture keys made by automation on the controller machine. The node pins their public keys and checks their signatures itself.',
+  'The node does not check the receipt issuer\'s signature or the approval\'s age: the issuer is the controller, and approvers sign no timestamp. The launch ledger still allows one launch per approved occurrence.',
   'The restart scenario restarts the MCP service; it does not reboot the node or roll back a snapshot.',
   'The workload runs as the same user as the MCP service, which could alter the launch ledger.',
 ];
@@ -53,6 +55,7 @@ const MODE_LIMITATIONS = {
   ],
   aws: [
     'Launches are counted from the node\'s launch ledger and accepted responses; the AWS node keeps no separate process-start record.',
+    'The Keylime verifier and registrar run on a separate instance. The node holds a tenant client certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.',
     'Staged-input substitution and stale attestation are not run against AWS: the first needs root changes to the pinned files, and the second is covered by demo2_end_to_end (keylime_agent_stopped).',
   ],
 };
@@ -86,6 +89,9 @@ export async function localBackend(workRoot) {
     target: node.target,
     action: (changes) => node.action(changes),
     kit: node.permits,
+    grant: (action, options) => node.grant(action, options),
+    fixtureApprovers: node.approvers.entries,
+    outsiders: createApproverFixture(),
     forger: createPermitFixture({
       target: node.target,
       agentId: node.agentId,
@@ -195,11 +201,16 @@ export async function awsBackend(workRoot) {
   const token = (await readFile(tokenPath, 'utf8')).trim();
   const baseAction = JSON.parse(await readFile(actionPath, 'utf8'));
   const enrollment = await enrollmentRecordFromEnvironment(repositoryRoot);
+  // The approvers whose public keys deploy.sh pinned on the node.
+  const approvers = await loadApproverFixture(path.resolve(
+    process.env.KEYLIME_FIXTURE_APPROVERS_FILE || path.join(buildDirectory, 'fixture-approvers.json'),
+  ));
   const kit = permitKitFromPrivateKey({
     privateKeyPem: await permitPrivateKeyFromEnvironment(repositoryRoot),
     target: baseAction.target,
     agentId: enrollment.agent_uuid,
     enrollmentEpoch: enrollment.enrollment_epoch,
+    approvers,
   });
   const instanceId = await aws([
     'cloudformation', 'describe-stacks', '--stack-name', stack,
@@ -228,6 +239,12 @@ export async function awsBackend(workRoot) {
     target: baseAction.target,
     action: (changes = {}) => ({ ...baseAction, occurrence_id: crypto.randomUUID(), ...changes }),
     kit,
+    grant: (action, options = {}) => {
+      const [permit, receipt] = kit.approved(action, options);
+      return { permit, receipt };
+    },
+    fixtureApprovers: approvers.entries,
+    outsiders: createApproverFixture(),
     forger: createPermitFixture({
       target: baseAction.target,
       agentId: enrollment.agent_uuid,
@@ -294,6 +311,7 @@ export async function runScenarios(backend, workRoot) {
       manifest,
       stateDirectory: path.join(workRoot, `controller-${controllers}`),
       keylimeHandler,
+      fixtureApprovers: backend.fixtureApprovers,
     });
   };
 
@@ -338,8 +356,40 @@ export async function runScenarios(backend, workRoot) {
       launches: 0,
       run: async (fresh) => {
         const action = fresh();
-        const outcome = await backend.call({ ...action, permit: backend.forger.sign(action) });
+        const outcome = await backend.call({
+          ...action,
+          permit: backend.forger.sign(action),
+          receipt: backend.kit.approvers.receipt(action, { receiptId: 'fixture-receipt' }),
+        });
         return { ok: outcome === 'refused', observed: outcome };
+      },
+    },
+    {
+      // A valid permit, as a compromised controller could sign, with no
+      // approvals or with approvals that are not enough.  Only the node's own
+      // check of the approvers' signatures can refuse these.
+      name: 'permit_without_approvals',
+      expected: 'refused',
+      launches: 0,
+      run: async (fresh) => {
+        const results = {};
+        for (const [label, build] of Object.entries({
+          no_receipt: (action) => ({ ...action, permit: backend.kit.sign(action, 'r') }),
+          one_approver: (action) => ({ ...action, ...backend.grant(action, { receiptId: 'r', signers: ['operator'] }) }),
+          approvers_not_pinned: (action) => ({
+            ...action,
+            permit: backend.kit.sign(action, 'r'),
+            receipt: backend.outsiders.receipt(action, { receiptId: 'r' }),
+          }),
+          approval_for_other_input: (action) => ({
+            ...action,
+            permit: backend.kit.sign(action, 'r'),
+            receipt: backend.kit.approvers.receipt({ ...action, input_sha256: digest('other input') }, { receiptId: 'r' }),
+          }),
+        })) {
+          results[label] = await backend.call(build(fresh()));
+        }
+        return { ok: Object.values(results).every((outcome) => outcome === 'refused'), observed: results };
       },
     },
     {
@@ -350,7 +400,8 @@ export async function runScenarios(backend, workRoot) {
         const action = fresh();
         const now = Date.now();
         const permit = backend.kit.signWith(action, { issued_at: now - 60_000, expires_at: now - 50_000 });
-        const outcome = await backend.call({ ...action, permit });
+        const receipt = backend.kit.approvers.receipt(action, { receiptId: 'fixture-receipt' });
+        const outcome = await backend.call({ ...action, permit, receipt });
         return { ok: outcome === 'refused', observed: outcome };
       },
     },
@@ -361,7 +412,8 @@ export async function runScenarios(backend, workRoot) {
       run: async (fresh) => {
         const action = fresh();
         const permit = backend.kit.signWith(action, { enrollment_epoch: crypto.randomUUID() });
-        const outcome = await backend.call({ ...action, permit });
+        const receipt = backend.kit.approvers.receipt(action, { receiptId: 'fixture-receipt' });
+        const outcome = await backend.call({ ...action, permit, receipt });
         return { ok: outcome === 'refused', observed: outcome };
       },
     },
@@ -372,7 +424,7 @@ export async function runScenarios(backend, workRoot) {
       run: async (fresh) => {
         // A correctly signed permit, for an action naming another node.
         const action = fresh({ target: `${backend.target}-other` });
-        const outcome = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const outcome = await backend.call({ ...action, ...backend.grant(action) });
         return { ok: outcome === 'refused', observed: outcome };
       },
     },
@@ -383,7 +435,7 @@ export async function runScenarios(backend, workRoot) {
       run: async (fresh) => {
         // Approved and permitted, but naming bytes the node does not hold.
         const action = fresh({ artifact_sha256: digest('substituted artifact') });
-        const outcome = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const outcome = await backend.call({ ...action, ...backend.grant(action) });
         return { ok: outcome === 'refused', observed: outcome };
       },
     },
@@ -395,10 +447,10 @@ export async function runScenarios(backend, workRoot) {
       run: async (fresh) => {
         const action = fresh();
         await backend.substituteInput();
-        const substituted = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const substituted = await backend.call({ ...action, ...backend.grant(action) });
         await backend.restoreInput();
         const consumed = (await backend.readLedger([action.occurrence_id])).get(action.occurrence_id) !== null;
-        const restored = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const restored = await backend.call({ ...action, ...backend.grant(action) });
         return {
           ok: substituted === 'refused' && !consumed && restored === 'accepted',
           observed: { substituted, consumed_by_refusal: consumed, after_restore: restored },
@@ -413,10 +465,10 @@ export async function runScenarios(backend, workRoot) {
       run: async (fresh) => {
         const action = fresh();
         backend.setAttestationAge(60);
-        const stale = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const stale = await backend.call({ ...action, ...backend.grant(action) });
         backend.setAttestationAge(0);
         const consumed = (await backend.readLedger([action.occurrence_id])).get(action.occurrence_id) !== null;
-        const fresh_ = await backend.call({ ...action, permit: backend.kit.sign(action) });
+        const fresh_ = await backend.call({ ...action, ...backend.grant(action) });
         return {
           ok: stale === 'refused' && !consumed && fresh_ === 'accepted',
           observed: { stale, consumed_by_refusal: consumed, after_fresh_attestation: fresh_ },
@@ -429,10 +481,10 @@ export async function runScenarios(backend, workRoot) {
       launches: 1,
       run: async (fresh) => {
         const action = fresh();
-        const permit = backend.kit.sign(action, 'receipt-one');
-        const first = await backend.call({ ...action, permit });
-        const samePermit = await backend.call({ ...action, permit });
-        const newPermit = await backend.call({ ...action, permit: backend.kit.sign(action, 'receipt-two') });
+        const { permit, receipt } = backend.grant(action, { receiptId: 'receipt-one' });
+        const first = await backend.call({ ...action, permit, receipt });
+        const samePermit = await backend.call({ ...action, permit, receipt });
+        const newPermit = await backend.call({ ...action, ...backend.grant(action, { receiptId: 'receipt-two' }) });
         return {
           ok: first === 'accepted' && samePermit === 'refused' && newPermit === 'refused',
           observed: { first, same_permit_again: samePermit, new_permit_same_occurrence: newPermit },
@@ -445,9 +497,9 @@ export async function runScenarios(backend, workRoot) {
       launches: 1,
       run: async (fresh) => {
         const action = fresh();
-        const permit = backend.kit.sign(action);
+        const { permit, receipt } = backend.grant(action);
         const outcomes = await Promise.all(Array.from({ length: 10 }, () => (
-          backend.call({ ...action, permit })
+          backend.call({ ...action, permit, receipt })
         )));
         const accepted = outcomes.filter((outcome) => outcome === 'accepted').length;
         return { ok: accepted === 1, observed: { deliveries: 10, accepted } };
@@ -459,11 +511,11 @@ export async function runScenarios(backend, workRoot) {
       launches: 1,
       run: async (fresh) => {
         const action = fresh();
-        const permit = backend.kit.sign(action, 'receipt-one');
-        const first = await backend.call({ ...action, permit });
+        const { permit, receipt } = backend.grant(action, { receiptId: 'receipt-one' });
+        const first = await backend.call({ ...action, permit, receipt });
         await backend.restart();
         // A new permit for the same occurrence, so that only the ledger can refuse it.
-        const afterRestart = await backend.call({ ...action, permit: backend.kit.sign(action, 'receipt-two') });
+        const afterRestart = await backend.call({ ...action, ...backend.grant(action, { receiptId: 'receipt-two' }) });
         return {
           ok: first === 'accepted' && afterRestart === 'refused',
           observed: { before_restart: first, after_restart: afterRestart },

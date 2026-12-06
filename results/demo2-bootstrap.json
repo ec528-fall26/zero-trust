@@ -2,16 +2,16 @@
   "schema_version": 1,
   "experiment": "demo2-bootstrap",
   "status": "pass",
-  "generated_at": "2026-11-15T01:16:28.179Z",
-  "repository_revision": "00e02903f90bf46d20b9dd96e1c86c15284c0569",
-  "repository_dirty": false,
+  "generated_at": "2026-12-06T11:19:29.788Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
+  "repository_dirty": true,
   "action": {
     "action_type": "tenant.bootstrap",
     "target": "aws-keylime-demo-01",
     "agent_uuid": "d432fbb3-d2f1-4a97-9ef7-75bd81c00000",
-    "runtime_policy_sha256": "sha256:0c810704a6d91139ba9c4e5360f24527b2319227494323d19dfc08fb7ce8d5f8",
+    "runtime_policy_sha256": "sha256:e632972aa1c28026b119f7cec75227d5cf6a1469b7447f1ef73ced633e71fc59",
     "payload_sha256": "sha256:64bd4c3ff5e9a6934913fd1b861d6569585e60ac376892101b60931ca341a698",
-    "occurrence_id": "1bbde40a-a90c-41cc-ad2c-e714f5e1a856",
+    "occurrence_id": "3e6dadf7-2191-4132-978b-f5f9d9505b91",
     "policy_version": "demo-2.1"
   },
   "scenarios": [
@@ -32,19 +32,19 @@
     "result": {
       "status": "enrolled",
       "agent_uuid": "d432fbb3-d2f1-4a97-9ef7-75bd81c00000",
-      "runtime_policy_sha256": "sha256:0c810704a6d91139ba9c4e5360f24527b2319227494323d19dfc08fb7ce8d5f8",
+      "runtime_policy_sha256": "sha256:e632972aa1c28026b119f7cec75227d5cf6a1469b7447f1ef73ced633e71fc59",
       "payload_sha256": "sha256:64bd4c3ff5e9a6934913fd1b861d6569585e60ac376892101b60931ca341a698",
-      "occurrence_id": "1bbde40a-a90c-41cc-ad2c-e714f5e1a856",
+      "occurrence_id": "3e6dadf7-2191-4132-978b-f5f9d9505b91",
       "measured_boot": false
     },
     "evidence": {
-      "receipt_id": "demo-be9317c8-86e2-4b4a-b103-be46421d3818",
+      "receipt_id": "demo-dfdde03b-e352-47da-853f-653ad04a8596",
       "outcome": "allow_with_signoff"
     }
   },
   "limitations": [
     "swtpm is not a hardware root of trust.",
-    "The Keylime verifier, registrar, agent, swtpm and MCP run on the same instance in this demo. This proves the protocol flow, not independent attestation.",
+    "The Keylime verifier and registrar run on a separate instance; the agent, swtpm and MCP run on the node they check. The node holds a tenant certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.",
     "The three demo signer keys are generated on one controller machine.",
     "This swtpm deployment has IMA runtime measurements but no measured-boot policy; measured boot requires a hardware TPM and a kernel UEFI event log."
   ]

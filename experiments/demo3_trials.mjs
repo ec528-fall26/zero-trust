@@ -87,7 +87,7 @@ async function measureLatency(backend, workRoot, manifest, { runs = latencyRuns,
     // Paired and alternated so drift on the node affects both paths equally.
     const direct = backend.action(changes);
     let started = performance.now();
-    const directOutcome = await backend.call({ ...direct, permit: backend.kit.sign(direct) });
+    const directOutcome = await backend.call({ ...direct, ...backend.grant(direct) });
     if (directOutcome === 'accepted') baseline.push(performance.now() - started);
     else failures.push({ run, path: 'baseline', outcome: directOutcome });
 
@@ -98,6 +98,7 @@ async function measureLatency(backend, workRoot, manifest, { runs = latencyRuns,
       manifest,
       stateDirectory: path.join(workRoot, `${label}-${run}`),
       keylimeHandler: backend.keylimeHandler(),
+      fixtureApprovers: backend.fixtureApprovers,
     });
     controller.approve('operator');
     controller.approve('security');
@@ -160,7 +161,7 @@ async function measureScaling(backend, workRoot, manifest) {
     const inputSha256 = await writeInput(backend.inputPath, overSize);
     const action = backend.action({ input_sha256: inputSha256 });
     const before = await backend.processLaunches();
-    const outcome = await backend.call({ ...action, permit: backend.kit.sign(action) });
+    const outcome = await backend.call({ ...action, ...backend.grant(action) });
     const after = await backend.processLaunches();
     overLimit = {
       bytes: overSize,
@@ -255,7 +256,7 @@ async function main() {
       totals,
       scenarios,
       latency: {
-        definition: 'gated = EMILIA receipt gate + controller + permit + node; baseline = the same node called directly with a valid permit (no quorum receipt, no controller gate). Approval time is excluded.',
+        definition: 'gated = EMILIA receipt gate + controller + permit + node; baseline = the same node called directly with a valid permit and a 2-of-3 fixture receipt signed just before the call (the node still checks both); no controller gate. Approval time is excluded.',
         ...latency,
       },
       workload_scaling: {
@@ -268,9 +269,9 @@ async function main() {
       limitations: [
         mode === 'local'
           ? 'Local mode: Keylime status is a stand-in socket; MCP, permits, ledger and execution are the real node code on this machine.'
-          : 'AWS mode: launches are counted from the node ledger and accepted responses.',
-        'Approver keys are fixture keys (automation); human approval is measured separately by demo3_human_approval.',
-        'The baseline still includes the node\'s own permit and attestation checks, so overhead covers the controller-side gate only.',
+          : 'AWS mode: launches are counted from the node ledger and accepted responses. The Keylime verifier and registrar run on a separate instance; the node holds a tenant client certificate.',
+        'Approver keys are fixture keys (automation) that the node pins and checks itself; human approval is measured separately by demo3_human_approval.',
+        'The baseline still includes the node\'s own permit, approval and attestation checks, so overhead covers the controller-side gate only.',
       ],
     };
     await mkdir(path.dirname(outputPath), { recursive: true, mode: 0o700 });

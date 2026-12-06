@@ -1,8 +1,8 @@
 {
   "experiment": "demo3_human_approval",
   "schema_version": 1,
-  "generated_at": "2026-11-15T08:40:48.583Z",
-  "repository_revision": "ce01a6332e07fdc965f0bbfe9e9489f7d6e654e8",
+  "generated_at": "2026-12-06T10:32:48.036Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
   "repository_dirty": true,
   "approver_mode": "fixture_automation",
   "status": "pass",
@@ -10,33 +10,33 @@
     {
       "role": "operator",
       "name": "Fixture operator (automation)",
-      "key_fingerprint": "sha256:9213f8d1c0ed3d9c09bddcc0b634957d0f6a20a6deff2ddb18f830e755378b89"
+      "key_fingerprint": "sha256:f190eba06440097528a839ef59735aaee8e90266c542b14a8232d0a5ac93d31d"
     },
     {
       "role": "security",
       "name": "Fixture security (automation)",
-      "key_fingerprint": "sha256:d0d7175a24d769e30e3b55e9b1f561e3dc8904cf936297db9f27eb6b19773fd4"
+      "key_fingerprint": "sha256:86acdbebb12c491338747e6918e6869e018269f91c00ac1ee453c0ef9403fccf"
     },
     {
       "role": "reviewer",
       "name": "Fixture reviewer (automation)",
-      "key_fingerprint": "sha256:ec2dea6ffad9988759f3123befc931514d734cf64214dd9915ee39d51f8a4639"
+      "key_fingerprint": "sha256:9f3b79f0962e52137eac6bb25ab1fc729fa9e3a4d0e5e17a3fe6e6db6d97bb9d"
     }
   ],
   "approvals": [
     {
       "file": "signoff-operator.json",
       "role": "operator",
-      "seconds_after_request": 0.002
+      "seconds_after_request": 0.001
     },
     {
       "file": "signoff-security.json",
       "role": "security",
-      "seconds_after_request": 0.007
+      "seconds_after_request": 0.003
     }
   ],
   "refused_signoffs": [],
-  "human_wait_seconds": 0.007,
+  "human_wait_seconds": 0.003,
   "scenarios": [
     {
       "name": "no_receipt_before_approval",
@@ -79,7 +79,7 @@
       "expected": "executed_once",
       "passed": true,
       "launches": 1,
-      "gate_to_launch_ms": 186
+      "gate_to_launch_ms": 44
     },
     {
       "name": "receipt_replay_refused",
@@ -92,23 +92,23 @@
   "timeline": [
     {
       "stage": "approval_requested",
-      "at": "2026-11-15T08:40:48.371Z",
-      "receipt_id": "ep-f33966a4-5196-4f33-92cd-7087f3d70bed",
-      "expires_at": "2026-11-15T08:55:48.367Z"
+      "at": "2026-12-06T10:32:47.981Z",
+      "receipt_id": "ep-6677fb02-693d-4bb7-bf77-0d95bfe04c20",
+      "expires_at": "2026-12-06T10:47:47.979Z"
     },
     {
       "stage": "first_human_approval",
-      "at": "2026-11-15T08:40:48.380Z",
+      "at": "2026-12-06T10:32:47.984Z",
       "role": "operator"
     },
     {
       "stage": "second_human_approval",
-      "at": "2026-11-15T08:40:48.384Z",
+      "at": "2026-12-06T10:32:47.986Z",
       "role": "security"
     },
     {
       "stage": "approved_action_executed",
-      "at": "2026-11-15T08:40:48.572Z",
+      "at": "2026-12-06T10:32:48.031Z",
       "status": 200
     }
   ],

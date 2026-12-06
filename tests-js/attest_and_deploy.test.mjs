@@ -24,6 +24,7 @@ function enforcement(root, target, agentId) {
     permits,
     options: {
       permitVerifier: permits.verifier,
+      approvalVerifier: permits.approvalVerifier,
       launchLedger: new LaunchLedger(path.join(root, 'launch-ledger')),
     },
   };
@@ -82,7 +83,7 @@ test('Keylime handler requires fresh PASS status and protected approved material
       occurrence_id: crypto.randomUUID(),
       policy_version: 'demo-2.1',
     };
-    const result = await handler(action, permits.sign(action));
+    const result = await handler(action, ...permits.approved(action));
     assert.equal(result.attestation.verdict, 'trusted');
     assert.equal(result.attestation.occurrence_id, action.occurrence_id);
     // The node reports the age and clock reading it measured itself.
@@ -145,7 +146,7 @@ test('Keylime handler rejects status for another agent before execution', async 
       occurrence_id: crypto.randomUUID(),
       policy_version: 'demo-2.1',
     };
-    await assert.rejects(handler(action, permits.sign(action)), /another agent/);
+    await assert.rejects(handler(action, ...permits.approved(action)), /another agent/);
     assert.equal(executions, 0);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -182,7 +183,7 @@ test('Keylime handler rejects ambiguous status output', async () => {
       occurrence_id: crypto.randomUUID(),
       policy_version: 'demo-2.1',
     };
-    await assert.rejects(handler(action, permits.sign(action)), /ambiguous JSON/);
+    await assert.rejects(handler(action, ...permits.approved(action)), /ambiguous JSON/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -257,15 +258,20 @@ test('exactly one Keylime status source must be configured', () => {
   );
 });
 
-test('the node handler cannot be built without permit checks and a ledger', () => {
+test('the node handler cannot be built without permit checks, approval checks and a ledger', () => {
   const base = {
     statusCommand: '/c', artifactPath: '/a', inputPath: '/b', target: 't', agentId: 'x', policyVersion: 'p',
   };
   const permitVerifier = { verify() {} };
+  const approvalVerifier = { verify() {} };
   const launchLedger = { reserve() {}, record() {} };
-  assert.throws(() => createAttestAndDeploy(base), /permit verifier and a launch ledger/);
-  assert.throws(() => createAttestAndDeploy({ ...base, permitVerifier }), /launch ledger/);
-  assert.throws(() => createAttestAndDeploy({ ...base, launchLedger }), /permit verifier/);
+  const message = /permit verifier, an approval verifier and a launch ledger/;
+  assert.throws(() => createAttestAndDeploy(base), message);
+  assert.throws(() => createAttestAndDeploy({ ...base, permitVerifier, approvalVerifier }), message);
+  assert.throws(() => createAttestAndDeploy({ ...base, approvalVerifier, launchLedger }), message);
+  // Permit checks and a ledger, but no check of the approvers' signatures.
+  assert.throws(() => createAttestAndDeploy({ ...base, permitVerifier, launchLedger }), message);
+  assert.doesNotThrow(() => createAttestAndDeploy({ ...base, permitVerifier, approvalVerifier, launchLedger }));
 });
 
 test('on Linux the real runner executes the verified workload by descriptor', {
@@ -311,7 +317,7 @@ test('on Linux the real runner executes the verified workload by descriptor', {
       occurrence_id: crypto.randomUUID(),
       policy_version: 'demo-2.1',
     };
-    const result = await handler(action, permits.sign(action));
+    const result = await handler(action, ...permits.approved(action));
     assert.equal(result.workload.executed, true);
     assert.ok(result.workload.stdout.startsWith(digest(input).slice(7)));
   } finally {

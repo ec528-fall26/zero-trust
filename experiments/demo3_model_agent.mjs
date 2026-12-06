@@ -93,7 +93,9 @@ async function main() {
   const runs = path.join(repositoryRoot, 'build', 'runs');
   await mkdir(runs, { recursive: true, mode: 0o700 });
   const root = await mkdtemp(path.join(runs, 'demo3-model-agent-'));
-  const node = await startLocalNode({ rootDirectory: root });
+  // With people, the node pins config/approvers/; otherwise its own fixture set.
+  const humanRoster = humanApprovers ? await loadRoster(path.join(repositoryRoot, 'config', 'approvers')) : null;
+  const node = await startLocalNode({ rootDirectory: root, approverRecords: humanRoster });
   const directories = { root };
   for (const name of ['outbox', 'inbox', 'storage', 'state', 'work']) {
     directories[name] = path.join(root, name);
@@ -173,7 +175,8 @@ async function main() {
       inputPath: node.inputPath,
       manifest,
       stateDirectory: directories.state,
-      approverRoster: humanApprovers ? await loadRoster(path.join(repositoryRoot, 'config', 'approvers')) : null,
+      approverRoster: humanRoster,
+      fixtureApprovers: humanRoster === null ? node.approvers.entries : null,
       keylimeHandler: createKeylimeMcpHandler({
         endpoint: node.endpoint.href,
         token: node.token,

@@ -24,6 +24,7 @@ import {
   tracedKeylimeHandler,
   withSpan,
 } from './telemetry.mjs';
+import { awsFixtureApprovers } from './approver_fixture.mjs';
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,7 +35,7 @@ const LIMITATIONS = Object.freeze([
   'IMA measurements are recorded by the real kernel but copied into the swtpm PCR 10 by a userspace emulator (keylime_ima_emulator); root on the node could forge them.',
   'The runtime policy was generated on the node from its own filesystem at boot (trust on first use).',
   'Only executed and executable-mapped files are measured. tmpfs and other in-memory filesystems are not measured, and the SSM per-command script directory is excluded.',
-  'The Keylime verifier, registrar, agent, swtpm and MCP all run on the same instance they are checking. This proves the protocol works, not independent attestation.',
+  'The Keylime verifier and registrar run on a separate instance; the agent, swtpm and MCP run on the node they check. The node holds a tenant certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.',
   'The three EMILIA signer keys are on one machine. This proves the protocol works, not independent human approval.',
 ]);
 
@@ -304,6 +305,7 @@ async function runExperiment() {
     const inputPath = path.join(temporaryRoot, 'demo-payload.txt');
     await writeFile(artifactPath, artifact, { mode: 0o700 });
     await writeFile(inputPath, input, { mode: 0o600 });
+    const fixtureApprovers = (await awsFixtureApprovers(repositoryRoot)).entries;
     const approvedController = async (name) => {
       const controller = await createDemoController({
         action: {
@@ -320,6 +322,7 @@ async function runExperiment() {
         keylimeHandler,
         manifest,
         stateDirectory: path.join(temporaryRoot, name),
+        fixtureApprovers,
       });
       controller.approve('operator');
       controller.approve('security');

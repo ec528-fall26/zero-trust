@@ -21,10 +21,11 @@ function validAction(action) {
 export function createBootstrapTenant({
   socketPath,
   permitVerifier,
+  approvalVerifier,
   timeoutMilliseconds = 120_000,
 } = {}) {
-  if (typeof permitVerifier?.verify !== 'function') {
-    throw new TypeError('a permit verifier is required');
+  if (typeof permitVerifier?.verify !== 'function' || typeof approvalVerifier?.verify !== 'function') {
+    throw new TypeError('a permit verifier and an approval verifier are required');
   }
   if (typeof socketPath !== 'string' || !socketPath.startsWith('/')) {
     throw new TypeError('an absolute Keylime bootstrap socket path is required');
@@ -33,7 +34,7 @@ export function createBootstrapTenant({
       || timeoutMilliseconds < 1_000 || timeoutMilliseconds > 300_000) {
     throw new TypeError('invalid Keylime bootstrap timeout');
   }
-  return async function bootstrapTenant(action, permit) {
+  return async function bootstrapTenant(action, permit, receipt) {
     if (!validAction(action)) throw new Error('bootstrap action is invalid');
     const verifiedPermit = permitVerifier.verify(permit, {
       tool: 'bootstrap_keylime_tenant',
@@ -42,6 +43,7 @@ export function createBootstrapTenant({
     if (verifiedPermit.enrollment_epoch !== PRE_ENROLLMENT_EPOCH) {
       throw new PermitRefused('enrollment_epoch_mismatch');
     }
+    approvalVerifier.verify(receipt, { action, receiptSha256: verifiedPermit.receipt_sha256 });
     const request = Buffer.from(`${JSON.stringify(action)}\n`, 'utf8');
     const response = await new Promise((resolve, reject) => {
       const socket = net.createConnection({ path: socketPath });

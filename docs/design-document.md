@@ -181,11 +181,24 @@ missing.
 
 ```bash
 ./infra/aws/deploy.sh                 # validation only: lints the template, no charges
-./infra/aws/deploy.sh --apply         # creates the instance (billable)
+./infra/aws/deploy.sh --apply         # creates the node and verifier instances (billable)
+./infra/aws/deploy.sh --apply --reuse-stack   # rerun only the verifier link and MCP install
+make fetch-token                      # copy the node's MCP token (see below)
 ./infra/aws/open-tunnel.sh            # keep running: forwards localhost:3000 to the node
 make demo2-bootstrap                  # 2-of-3 receipt enrolls the staged Keylime tenant
 ./infra/aws/teardown.sh ec528-zero-trust-demo   # deletes everything when finished
 ```
+
+The stack has two instances: the node (agent, swtpm, MCP) and a Keylime
+verifier and registrar. After the instances start, `deploy.sh` links them with
+`infra/aws/verifier-link.sh`: the node makes its own tenant key and sends a
+CSR, the verifier signs it with the Keylime CA, and the CA certificate comes
+back, so no private key leaves its instance. The node also pins the approvers'
+public keys: by default the automation approvers saved in
+`build/aws-keylime/fixture-approvers.json` (made on first deploy, mode `0600`);
+`EC528_NODE_APPROVERS=people` pins the people in `config/approvers/` instead,
+for the human demo. The deployer role can create but not update a stack, so to
+rerun the install on an existing stack use `--reuse-stack`.
 
 The experiments read the MCP bearer token from `build/aws-keylime/mcp-token`
 (mode `0600`, ignored by Git). `make fetch-token STACK=<stack>` copies it from
@@ -523,10 +536,10 @@ nothing live.
 <!-- demo3-summary:start -->
 | Experiment | Result | Detail |
 | --- | --- | --- |
-| Bound handoff, local (Exp. 8) | **pass** at `ce01a63`, dirty tree | 13/13 scenarios |
-| Bound handoff, AWS (Exp. 8) | **pass** at `00e0290`, dirty tree | 11/11 scenarios |
-| Repeated trials, local (Exp. 10) | **pass** at `ce01a63`, dirty tree | 260/260 runs, 0 unauthorized or duplicate launches |
-| Repeated trials, AWS (Exp. 10) | not run |  |
+| Bound handoff, local (Exp. 8) | **pass** at `531ed4b`, dirty tree | 14/14 scenarios |
+| Bound handoff, AWS (Exp. 8) | **pass** at `531ed4b`, dirty tree | 12/12 scenarios |
+| Repeated trials, local (Exp. 10) | **pass** at `531ed4b`, dirty tree | 280/280 runs, 0 unauthorized or duplicate launches |
+| Repeated trials, AWS (Exp. 10) | **pass** at `531ed4b`, dirty tree | 240/240 runs, 0 unauthorized or duplicate launches |
 | Two people approve (Exp. 9) | **pass** at `5311bd9` | 7/7 scenarios, human, 298.627 s human wait |
 | Live model agent (Exp. 11) | **pass** at `5311bd9` | 6/6 scenarios, claude-sonnet-5-5 |
 | End to end, people + model on AWS (Exp. 4) | **pass** at `5311bd9`, dirty tree | 7/7 scenarios, tpm swtpm, agent live_model |
@@ -539,12 +552,13 @@ nothing live.
 | --- | --- | --- |
 | Runs per scenario | 1 | 20 |
 | Launches from a caller holding only the bearer token | possible (node checked the token only) | 0 in 20 attempts |
-| Gated launch latency, median / p95 | not measured | 34.8 / 41.2 ms |
-| Overhead of the gate over a direct permitted call, median | not measured | 11.1 ms |
-| Input 1KB: gated / baseline median | 32-byte input only | 46.8 / 28.8 ms |
-| Input 1MB: gated / baseline median | 32-byte input only | 52.7 / 37.7 ms |
-| Input 16MB: gated / baseline median | 32-byte input only | 132.8 / 111.8 ms |
-| Input 64MB: gated / baseline median | 32-byte input only | 419 / 380.6 ms |
+| Gated launch latency, median / p95 | not measured | 7.3 / 8.7 ms |
+| Overhead of the gate over a direct permitted call, median | not measured | 1.8 ms |
+| Input 1KB: gated / baseline median | 32-byte input only | 7.8 / 5.5 ms |
+| Input 1MB: gated / baseline median | 32-byte input only | 10.7 / 8.1 ms |
+| Input 16MB: gated / baseline median | 32-byte input only | 48.2 / 50.3 ms |
+| Input 64MB: gated / baseline median | 32-byte input only | 171 / 169.7 ms |
+| Gated launch latency on AWS, median / p95 | not measured | 1371.7 / 2044.2 ms (overhead 21.8 ms) |
 | Input over the 64 MiB node limit | not tested | refused, 0 launches |
 <!-- demo3-summary:end -->
 
@@ -559,9 +573,17 @@ nothing live.
   The AMI boots without Secure Boot (measured-boot policy uses `-i`), and the
   runtime policy is rebuilt on the node once the EK check is installed: trust on
   first use, as before.
-- **The checker and the checked machine are the same.** The Keylime verifier,
-  registrar, agent, swtpm, and MCP all run on the one instance being attested.
-  A compromised instance could lie about itself.
+- **The checker is now a separate instance, but the node can still talk to it
+  as a tenant.** Since the final build, the Keylime verifier and registrar run
+  on their own instance (`KeylimeVerifier` in `infra/aws/main.yaml`); the node
+  runs only the agent, swtpm and MCP, and its verifier and registrar units are
+  masked. Only the node reaches the verifier (ports 8881, 8890-8891) and only
+  the verifier reaches the agent (9002). The Keylime CA key stays on the
+  verifier: the node makes its own tenant key and gets a certificate from a CSR
+  (`infra/aws/verifier-link.sh`). The node still holds that tenant certificate,
+  because it enrolls itself and reads its own status, so a node with root could
+  ask the verifier to re-enroll it with a weaker policy. Earlier results (Demo 2,
+  the NitroTPM runs) used the single-instance layout.
 - **In Demo 2 the three EMILIA signer keys were on one laptop.** That proved the
   2-of-3 protocol, not independent human approval. Demo 3 adds enrolled approvers
   (Experiment 9): each person signs on their own machine and the controller
@@ -606,9 +628,18 @@ nothing live.
   the enrollment to `build/aws-keylime/enrollment.json`. The Azure scripts ship
   the new modules but do not configure a permit key, so that server refuses to
   start.
-- **A permit is the controller's word.** The node verifies the controller's
-  signature, not the approvers' signatures. Sending the receipt to the node so
-  it can verify the quorum itself is a stronger follow-up.
+- **The node checks the approvers' signatures itself, but not the approval's
+  age.** The controller now forwards the EMILIA receipt with the permit, and the
+  node checks it against approver public keys pinned on the node
+  (`KEYLIME_APPROVERS_FILE`, `src/keylime_mcp/approval_check.mjs`): at least two
+  different pinned approvers, each a valid P-256 signature, approving exactly
+  the action the node is asked to run, and the receipt the permit names. A valid
+  permit without that launches nothing (`permit_without_approvals` in the bridge
+  scenarios). The node does not check the receipt issuer's signature (the
+  issuer is the controller) or when the approvers signed (they sign no
+  timestamp); the launch ledger still allows one launch per approved
+  occurrence. The node pins either the automation approvers or the people in
+  `config/approvers/` (`EC528_NODE_APPROVERS` at deploy), not both.
 - **The workload shares the MCP service's user.** It could alter the launch
   ledger. The proposal calls for a separate identity; this is not done yet.
 - **A node-side refusal still burns the approval**, including a refused permit,
@@ -619,9 +650,12 @@ nothing live.
   scenario against the agent is final-demo work. The credential proxy keeps the
   API key out of the sandbox, not off the controller host.
 - **Small scale.** Each Demo 2 scenario ran once. Experiment 10 now repeats the
-  bridge scenarios 20 times and measures 50 paired latency runs locally; the
-  proposal's 20-trial bootstrap and attestation classes and the AWS
-  repetitions are not done yet.
+  bridge scenarios 20 times, with 50 paired latency runs, both locally (280/280)
+  and on AWS against the two-instance layout (240/240, 0 unauthorized or
+  duplicate launches, `results/demo3-trials-aws.json`). On AWS each call goes
+  through the Systems Manager tunnel from the laptop, which dominates the
+  latency (median 1.37 s); the gate adds 21.8 ms at the median. The proposal's
+  20-trial bootstrap and attestation classes are not done yet.
 
 ### Changes from the Demo 2 milestones in the proposal
 
@@ -653,7 +687,7 @@ similar platform. These decisions were agreed on 2026-11-15:
 | --- | --- | --- |
 | Platform | **AWS EC2** (`us-east-2`, AlmaLinux 10), instead of MOC | Nothing new; Demos 2 and 3 already run there. |
 | TPM | **NitroTPM** | Hardware run passed on 2026-11-16 (Section 3). For the final, run the full evaluation on it, including a measured-boot mismatch. |
-| Verifier placement | **Keylime verifier and registrar on a separate instance** from the attested node | A second instance and network path in `infra/aws/` so the checker is no longer the checked machine. This removes the limitation "the checker and the checked machine are the same" (Section 5). |
+| Verifier placement | **Keylime verifier and registrar on a separate instance** from the attested node | **Done** on 2026-12-06 for the swtpm node: `KeylimeVerifier` in `infra/aws/main.yaml`, linked by `infra/aws/verifier-link.sh`. `results/aws-verifier-placement.json` (7/7) records, from AWS and the verifier itself, that the two are separate and that the verifier attests the node's address. Bootstrap (3/3), the bridge (12/12) and the 20 trials passed on this layout. Not yet rerun on NitroTPM. What remains is in Section 5. |
 
 ## 6. Drift controls
 

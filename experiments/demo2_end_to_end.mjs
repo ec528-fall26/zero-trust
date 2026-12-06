@@ -17,6 +17,7 @@ import { createKeylimeMcpHandler } from '../src/controller/keylime_mcp_client.mj
 import { permitSignerFromEnvironment } from '../src/controller/permit_signer.mjs';
 import { loadRoster } from '../src/controller/approver_signoff.mjs';
 import { createDemoController } from '../src/demo/demo_controller.mjs';
+import { awsFixtureApprovers } from './approver_fixture.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
 import {
   agentKind, profileArguments, requireCredential, resolveClaude, runAgent, stageAgent,
@@ -49,7 +50,7 @@ const AGENT_KIND = agentKind(process.argv);
 const TPM_TYPE = process.env.KEYLIME_TPM_TYPE || 'swtpm';
 const LIMITATIONS = Object.freeze([
   ...(TPM_TYPE === 'swtpm' ? ['swtpm is not a hardware root of trust.'] : []),
-  `The Keylime verifier, registrar, agent, ${TPM_TYPE === 'swtpm' ? 'swtpm ' : ''}and MCP all run on the same instance they are checking. This proves the protocol works, not independent attestation.`,
+  'The Keylime verifier and registrar run on a separate instance; the agent, swtpm and MCP run on the node they check. The node holds a tenant certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.',
   HUMAN_APPROVERS
     ? 'The primary request was approved by two enrolled people with software keys on their own machines; the outage and recovery scenarios use fixture keys (automation).'
     : 'The three EMILIA signer keys are on one machine. This proves the protocol works, not independent human approval.',
@@ -411,6 +412,8 @@ async function runExperiment() {
     } finally {
       tokenBytes.fill(0);
     }
+    // Saved by deploy.sh, which pinned their public keys on the node.
+    const fixtureApprovers = (await awsFixtureApprovers(repositoryRoot)).entries;
     const keylimeHandler = tracedKeylimeHandler(createKeylimeMcpHandler({
       permitSigner: await permitSignerFromEnvironment(repositoryRoot),
       endpoint,
@@ -432,6 +435,8 @@ async function runExperiment() {
       approverRoster: HUMAN_APPROVERS
         ? await loadRoster(path.join(repositoryRoot, 'config', 'approvers'))
         : null,
+      // The node checks the approvers' signatures against the keys it pinned.
+      fixtureApprovers: HUMAN_APPROVERS ? null : fixtureApprovers,
     });
 
     let startedAt = new Date().toISOString();
@@ -495,11 +500,14 @@ async function runExperiment() {
       startedAt,
     ));
 
+    // These use automation keys even with --human-approvers, so they pass only
+    // on a node that pins the fixture approvers (the default deploy).
     const stoppedController = await createDemoController({
       action,
       artifactPath,
       inputPath,
       keylimeHandler,
+      fixtureApprovers,
       manifest,
       stateDirectory: path.join(temporaryRoot, 'stopped-state'),
     });
@@ -531,6 +539,7 @@ async function runExperiment() {
       artifactPath,
       inputPath,
       keylimeHandler,
+      fixtureApprovers,
       manifest,
       stateDirectory: path.join(temporaryRoot, 'recovery-state'),
     });

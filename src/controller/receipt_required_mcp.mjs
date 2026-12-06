@@ -461,9 +461,12 @@ export async function createReceiptRequiredDispatcher(options) {
         receipt_id_digest: crypto.createHash('sha256').update(check.receiptId).digest('hex'),
       });
       try {
+        // The receipt itself goes along so the node can check the approvers'
+        // signatures on its own instead of trusting this controller.
         const handlerResult = await handler(observedAction, {
           ...extra,
           receiptId: check.receiptId,
+          receipt,
         });
         await audit({ decision: 'allow', reason: 'effect_succeeded', tool: name });
         return handlerResult;
