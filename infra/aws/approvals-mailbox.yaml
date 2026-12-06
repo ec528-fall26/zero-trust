@@ -155,20 +155,10 @@ Resources:
             Condition:
               StringNotEquals:
                 aws:username: !Ref ReviewerUserName
-          # Approvers answer requests; they do not create or close them.
-          - Sid: ApproversDoNotWriteRequests
-            Effect: Deny
-            Principal: '*'
-            Action: s3:PutObject
-            Resource:
-              - !Sub '${MailboxBucket.Arn}/requests/*'
-              - !Sub '${MailboxBucket.Arn}/status/*'
-            Condition:
-              StringEquals:
-                aws:username:
-                  - !Ref OperatorUserName
-                  - !Ref SecurityUserName
-                  - !Ref ReviewerUserName
+          # A teammate may be both an approver and a requester (running the
+          # controller), so requests/ and status/ are open to every requester
+          # in RequesterArns.  Publishing a request authorizes nothing: it
+          # still needs two approvers' signatures before anything runs.
           # Entries are never deleted or rewritten by hand; the lifecycle rule
           # removes them after RetentionDays.
           - Sid: NoManualDeletes
