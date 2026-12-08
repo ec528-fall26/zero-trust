@@ -205,13 +205,28 @@ test('dashboard real approver mode: signoffs from tools/approver.mjs issue the r
 });
 
 // The explainer is shown to the class, so every result file and source path
-// it cites has to exist in this checkout.
-test('explainer cites only result files and source paths that exist', async () => {
+// it cites has to exist in this checkout, or be one of the files the team
+// pushed on a branch that is not merged yet (the page labels those parts).
+const TEAM_BRANCH_FILES = new Set([
+  // final/benchmarks (Dec 6)
+  'experiments/bench/README.md', 'experiments/bench/lib/ai_approver.mjs', 'experiments/bench/lib/attacker.mjs',
+  'experiments/bench/run.mjs', 'infra/aws/verifier-link.sh', 'results/aws-verifier-placement.json',
+  'results/bench/ai-approver-full-2026-12-06.json', 'results/demo3-trials-aws.json',
+  'src/keylime_mcp/approval_check.mjs', 'tests-js/attacker.test.mjs', 'tools/approval_diff.mjs',
+  // mitch/approver-console (Dec 6)
+  'docs/approver-console.md', 'infra/aws/approvals-mailbox.yaml', 'src/approver/approver_console.mjs',
+  'tools/approver-console.mjs',
+]);
+test('explainer cites only files that exist here or on a named team branch', async () => {
   const { access } = await import('node:fs/promises');
   const page = await readFile(new URL('../docs/explainer.html', import.meta.url), 'utf8');
-  const cited = new Set(page.match(/(?:results|src|experiments|infra|tools|config)\/[\w./-]+\.(?:json|mjs|py|sh|yaml|txt)/g));
+  const cited = new Set(page.match(/(?:results|src|experiments|infra|tools|config|docs|tests-js)\/[\w./-]+\.(?:json|mjs|py|sh|yaml|txt|md)/g));
   assert.ok(cited.size > 20, 'expected the explainer to cite its sources');
   for (const file of cited) {
+    if (TEAM_BRANCH_FILES.has(file)) continue;
     await assert.doesNotReject(access(new URL(`../${file}`, import.meta.url)), file);
+  }
+  for (const branch of ['final/benchmarks', 'mitch/approver-console']) {
+    assert.match(page, new RegExp(branch.replace('/', '\\/')), `the page names ${branch}`);
   }
 });

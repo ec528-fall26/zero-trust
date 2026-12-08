@@ -1,34 +1,35 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Actuator Space Explorer</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: floating 3D system in deep space, a command bar on top, a reading panel on the right (bottom sheet on phones). Single dark look by choice. */
+/* Same look as the dashboard (public/demo.html): near black navy, flat panels
+   with 2px corners, a tan accent rule, and the slideshow's tool colors. */
 :root {
-  color-scheme: light;
-  --bg: #f5f7fb;
-  --bg-2: #ffffff;
-  --panel: rgba(255, 255, 255, 0.9);
-  --line: #dde3ee;
-  --line-soft: #eaeef5;
-  --fg: #0f172a;
-  --text: #334155;
-  --muted: #64748b;
-  --faint: #94a3b8;
-  --accent: #2563eb;
-  --ok: #059669;
-  --bad: #dc2626;
-  --hover: #eef2ff;
-  --hover-line: #b8c3d9;
-  --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color-scheme: dark;
+  --bg: #05070c;
+  --panel: rgba(10, 16, 26, 0.94);
+  --panel-2: #0f1724;
+  --line: #1b2636;
+  --line-soft: #121a26;
+  --fg: #e8ecf2;
+  --text: #c9d1dc;
+  --muted: #94a3b8;
+  --faint: #64748b;
+  --tan: #c9a882;
+  --accent: #4da3ff;
+  --ok: #3ddc97;
+  --bad: #ff5c5c;
+  --hover: #0f1724;
+  --hover-line: #4da3ff;
+  --font-body: Poppins, "Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
+* { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { height: 100%; }
-body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; overflow: hidden; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body); overflow: hidden; -webkit-font-smoothing: antialiased; }
 #scene { position: fixed; inset: 0; }
 #scene canvas { display: block; outline: none; }
 #labels { position: fixed; inset: 0; pointer-events: none; }
@@ -36,53 +37,50 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .bar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 6;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  background: linear-gradient(rgba(245, 247, 251, 0.96) 40%, rgba(245, 247, 251, 0));
+  padding: 14px max(18px, env(safe-area-inset-right, 0px)) 14px max(18px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(rgba(5, 7, 12, 0.96) 45%, rgba(5, 7, 12, 0));
   pointer-events: none;
 }
 .bar > * { pointer-events: auto; }
 .brand { display: flex; flex-direction: column; margin-right: auto; min-width: 0; }
-.brand b { font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
-.brand b em { font-style: normal; background: linear-gradient(90deg, #2f7cf6, #7c5cf0 30%, #e39a12 60%, #4fa61c); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.brand span { font-size: 12px; color: var(--muted); }
+.brand b { font-size: 19px; font-weight: 400; letter-spacing: -0.01em; color: var(--fg); }
+.brand b::after { content: ""; display: block; width: 32px; height: 2px; background: var(--tan); margin-top: 5px; }
+.brand span { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .btn {
-  font: 500 13px var(--font-body); color: var(--fg);
-  background: var(--bg-2); border: 1px solid var(--line); border-radius: 7px;
-  padding: 7px 12px; cursor: pointer; transition: border-color .2s, background .2s, transform .15s;
-  display: inline-flex; align-items: center; gap: 6px;
+  font: 400 13.5px/1.2 var(--font-body); color: var(--muted);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 2px;
+  padding: 7px 13px; cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
 }
-.btn:hover { border-color: var(--hover-line); transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
+.btn:hover { color: var(--fg); border-color: var(--accent); }
 .btn:focus-visible, .seg button:focus-visible, .kid:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.btn[disabled] { opacity: 0.4; cursor: default; transform: none; }
-.btn.primary { border-color: #1d4ed8; background: #2563eb; color: #fff; }
-.btn.primary:hover { border-color: #1e40af; background: #1d4ed8; }
-.btn { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--bg-2); }
-.seg button { font: 500 12.5px var(--font-body); color: var(--muted); background: none; border: 0; padding: 7px 10px; cursor: pointer; }
-.seg button[aria-pressed="true"] { color: var(--fg); background: var(--hover); }
+.btn[disabled] { opacity: 0.4; cursor: default; }
+.btn.primary { border-color: var(--tan); color: var(--fg); background: #17130d; }
+.btn.primary:hover { border-color: #e2c79f; background: #211a10; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; background: var(--panel-2); }
+.seg button { font: 400 13px var(--font-body); color: var(--muted); background: none; border: 0; padding: 7px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); background: #18243a; }
 .search { position: relative; }
 .search input {
   font: 13px var(--font-body); color: var(--fg); width: 190px;
-  background: var(--bg-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px 7px 28px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 2px; padding: 7px 10px 7px 28px;
 }
+.search input::placeholder { color: var(--faint); }
 .search svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); }
 .results {
-  position: absolute; top: calc(100% + 6px); right: 0; width: 280px; max-height: 320px; overflow-y: auto;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; backdrop-filter: blur(10px);
+  position: absolute; top: calc(100% + 6px); right: 0; width: 290px; max-height: 320px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 4px;
 }
-.results button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; font: 13px var(--font-body); color: var(--fg); background: none; border: 0; padding: 7px 8px; border-radius: 5px; cursor: pointer; }
+.results button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; font: 13px var(--font-body); color: var(--fg); background: none; border: 0; padding: 7px 8px; border-radius: 2px; cursor: pointer; }
 .results button:hover, .results button.on { background: var(--hover); }
 .results small { margin-left: auto; color: var(--faint); font: 11px var(--font-mono); }
 
 .menu {
-  position: absolute; top: calc(100% + 6px); left: 0; width: 300px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; backdrop-filter: blur(10px);
+  position: absolute; top: calc(100% + 6px); left: 0; width: 310px; max-height: 70vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 6px;
   display: grid; gap: 2px;
 }
-.menu button { display: grid; grid-template-columns: 10px 1fr; gap: 2px 10px; align-items: baseline; text-align: left; font: 500 13px var(--font-body); color: var(--fg); background: none; border: 0; padding: 8px 9px; border-radius: 5px; cursor: pointer; }
+.menu button { display: grid; grid-template-columns: 10px 1fr; gap: 2px 10px; align-items: baseline; text-align: left; font: 400 13.5px var(--font-body); color: var(--fg); background: none; border: 0; padding: 8px 9px; border-radius: 2px; cursor: pointer; }
 .menu button:hover { background: var(--hover); }
 .menu button small { grid-column: 2; color: var(--muted); font: 12px var(--font-body); }
 .menu .dot { align-self: center; }
@@ -90,38 +88,39 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 
 .panel {
   position: fixed; z-index: 5;
-  top: calc(76px + env(safe-area-inset-top, 0px));
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  width: min(410px, 40vw);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-  backdrop-filter: blur(12px);
+  top: 84px;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: 18px;
+  width: min(420px, 40vw);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px;
   display: flex; flex-direction: column; min-height: 0;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+  transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s;
 }
 .panel.closed { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
-.panel { transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
-.panel-toggle { position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: none; }
+.panel-toggle { position: fixed; z-index: 6; right: max(18px, env(safe-area-inset-right, 0px)); bottom: 18px; display: none; }
 .panel.closed ~ .panel-toggle, .panel-toggle.show { display: inline-flex; }
-.panel-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line-soft); position: relative; }
-.panel-head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 12px 12px 0 0; background: var(--hue, var(--accent)); opacity: 0.9; }
+.panel-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); position: relative; }
+.panel-head::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--hue, var(--tan)); }
 .crumbs { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .crumbs button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
 .crumbs button:hover { color: var(--fg); text-decoration: underline; }
 .crumbs i { font-style: normal; color: var(--faint); }
-.panel h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.panel h2 { margin: 0; font-size: 21px; font-weight: 400; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-.chip { font: 500 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; border: 1px solid currentColor; }
+.chip { font: 500 11px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 8px; border-radius: 2px; border: 1px solid currentColor; }
+.chip.branch { color: var(--tan); text-transform: none; letter-spacing: 0; }
 .panel-body { overflow-y: auto; padding: 14px 18px 22px; scroll-behavior: smooth; min-height: 0; overscroll-behavior: contain; }
-.panel-body p { margin: 0 0 12px; line-height: 1.55; color: var(--text); max-width: 62ch; }
-.panel-body h3 { font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.panel-body p { margin: 0 0 12px; line-height: 1.6; color: var(--text); max-width: 62ch; }
+.panel-body h3 { font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.panel-body b { color: var(--fg); font-weight: 500; }
+.note { font-size: 13px; color: var(--muted); border-left: 2px solid var(--tan); padding: 6px 10px; margin: 0 0 12px; background: #0d0f13; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
 .facts dt { color: var(--muted); }
-.facts dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; word-break: break-word; min-width: 0; }
+.facts dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; word-break: break-word; min-width: 0; color: var(--fg); }
 .code { display: flex; flex-direction: column; gap: 4px; }
 .code button {
   font: 12.5px var(--font-mono); color: var(--fg); text-align: left; cursor: copy;
-  background: var(--bg); border: 1px solid var(--line-soft); border-radius: 4px; padding: 5px 8px;
+  background: #070b12; border: 1px solid var(--line-soft); border-radius: 2px; padding: 5px 8px;
   overflow-x: auto; white-space: nowrap; display: flex; justify-content: space-between; gap: 8px;
 }
 .code button:hover { border-color: var(--line); }
@@ -132,98 +131,92 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .panel-body > .kid + .kid { margin-top: 6px; }
 .kid {
   display: flex; width: 100%; align-items: center; gap: 10px; text-align: left;
-  font: 500 14px var(--font-body); color: var(--fg);
-  background: var(--bg); border: 1px solid var(--line-soft); border-radius: 7px;
+  font: 400 14px var(--font-body); color: var(--fg);
+  background: #070b12; border: 1px solid var(--line); border-radius: 2px;
   padding: 9px 12px; cursor: pointer; transition: border-color .2s, transform .2s;
 }
 .kid:hover { border-color: var(--hover-line); transform: translateX(3px); }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .dot.ring { background: none !important; border: 1.5px solid; }
-.kid small { margin-left: auto; color: var(--muted); font: 11px var(--font-mono); }
+.kid small { margin-left: auto; color: var(--muted); font: 11px var(--font-mono); white-space: nowrap; }
 .nav { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .nav span { margin-left: auto; color: var(--muted); font: 12px var(--font-mono); }
-.progress { height: 3px; background: var(--line-soft); border-radius: 2px; margin-top: 12px; overflow: hidden; }
-.progress div { height: 100%; background: var(--hue, var(--accent)); transition: width .4s; }
-.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+.progress { height: 2px; background: var(--line); margin-top: 12px; overflow: hidden; }
+.progress div { height: 100%; background: var(--hue, var(--tan)); transition: width .4s; }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; color: var(--text); }
 .legend div { display: flex; align-items: center; gap: 8px; }
-.verdict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; }
-.verdict.ok { background: #ecfdf5; color: var(--ok); border: 1px solid #a7f3d0; }
-.verdict.bad { background: #fef2f2; color: var(--bad); border: 1px solid #fecaca; }
-.evidence { font: 12.5px/1.5 var(--font-mono); color: var(--text); background: var(--bg); border: 1px solid var(--line-soft); border-radius: 6px; padding: 8px 10px; }
+.verdict { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 2px; margin-bottom: 12px; font-weight: 500; }
+.verdict.ok { background: #0a1f17; color: var(--ok); border: 1px solid #1d5a42; }
+.verdict.bad { background: #230d0f; color: var(--bad); border: 1px solid #6b2328; }
+.evidence { font: 12.5px/1.5 var(--font-mono); color: var(--text); background: #070b12; border: 1px solid var(--line); border-radius: 2px; padding: 8px 10px; }
 .quiz { display: grid; gap: 6px; }
-.quiz button { text-align: left; font: 500 13.5px var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line-soft); border-radius: 7px; padding: 9px 12px; cursor: pointer; }
+.quiz button { text-align: left; font: 400 14px var(--font-body); color: var(--fg); background: #070b12; border: 1px solid var(--line); border-radius: 2px; padding: 9px 12px; cursor: pointer; }
 .quiz button:hover { border-color: var(--hover-line); }
 .quiz button.right { border-color: var(--ok); color: var(--ok); }
 .quiz button.wrong { border-color: var(--bad); color: var(--bad); }
 
 .lbl {
   pointer-events: auto; cursor: pointer; user-select: none;
-  font: 600 14px var(--font-body); color: var(--fg); white-space: nowrap;
-  padding: 5px 11px 6px; border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(15, 23, 42, 0.1); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
-  border-left: 3px solid var(--c, #fff);
+  font: 500 14px var(--font-body); color: var(--fg); white-space: nowrap;
+  padding: 5px 11px 6px; border-radius: 2px;
+  background: rgba(10, 16, 26, 0.92); border: 1px solid var(--line);
+  border-left: 3px solid var(--c, var(--tan));
   transform: translateY(-8px);
   transition: border-color .2s, opacity .3s, transform .2s;
 }
-.lbl small { display: block; font: 500 10px var(--font-mono); color: var(--c, var(--muted)); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
+.lbl small { display: block; font: 500 10px var(--font-mono); color: var(--c, var(--muted)); letter-spacing: 0.06em; text-transform: uppercase; }
 .lbl:hover { transform: translateY(-11px); }
-.lbl.on { border-color: rgba(15, 23, 42, 0.45); border-left-color: var(--c); }
+.lbl.on { border-color: var(--muted); border-left-color: var(--c); }
 .lbl.dim { opacity: 0.3; }
-.lbl.child { font-size: 12px; font-weight: 500; padding: 3px 8px 4px; }
+.lbl.child { font-size: 12px; font-weight: 400; padding: 3px 8px 4px; }
 .lbl.pending { border-left-style: dashed; color: var(--muted); }
-.lbl.place { background: none; border: 0; color: var(--muted); font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.lbl.place { background: none; border: 0; color: var(--muted); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .lbl.place:hover { color: var(--fg); }
-.flag { font: 700 12px var(--font-mono); letter-spacing: 0.1em; padding: 5px 10px; border-radius: 6px; color: #fff; pointer-events: none; transform: translateY(-58px); }
-.flag.bad { background: #dc2626; box-shadow: 0 6px 20px rgba(220, 38, 38, 0.35); }
-.flag.ok { background: #059669; box-shadow: 0 6px 20px rgba(5, 150, 105, 0.35); }
+.flag { font: 700 12px var(--font-mono); letter-spacing: 0.1em; padding: 5px 10px; border-radius: 2px; color: #05070c; pointer-events: none; transform: translateY(-58px); }
+.flag.bad { background: var(--bad); }
+.flag.ok { background: var(--ok); }
 
 .tip {
-  position: fixed; z-index: 7; pointer-events: none; max-width: 280px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
-  font-size: 12.5px; line-height: 1.45; color: var(--text); backdrop-filter: blur(10px);
+  position: fixed; z-index: 7; pointer-events: none; max-width: 290px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px 10px;
+  font-size: 12.5px; line-height: 1.45; color: var(--text);
 }
-.tip b { display: block; color: var(--fg); font-size: 13px; margin-bottom: 2px; }
+.tip b { display: block; color: var(--fg); font-size: 13px; font-weight: 500; margin-bottom: 2px; }
 .toast {
-  position: fixed; z-index: 8; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 13px;
+  position: fixed; z-index: 8; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 8px 14px; font-size: 13px;
 }
 .hint {
-  position: fixed; z-index: 4;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  position: fixed; z-index: 4; left: max(18px, env(safe-area-inset-left, 0px)); top: 78px;
   font-size: 12px; color: var(--faint); line-height: 1.6;
 }
+.hint kbd { font: 11px var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 2px; padding: 0 5px; }
 .dock {
   position: fixed; z-index: 4;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  right: calc(min(410px, 40vw) + 40px);
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: max(18px, env(safe-area-inset-left, 0px));
+  right: calc(min(420px, 40vw) + 42px);
+  bottom: 18px;
   display: grid; grid-template-columns: 1.25fr repeat(4, minmax(0, .8fr)) 1.25fr; gap: 10px;
   transition: right .45s cubic-bezier(.2,.8,.2,1);
 }
 body.nopanel .dock { right: 150px; }
-.card {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
-  box-shadow: 0 6px 20px rgba(15,23,42,.06); backdrop-filter: blur(8px); min-width: 0;
-}
-.card h4 { margin: 0 0 6px; font: 600 10.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 10px 12px; min-width: 0; }
+.card h4 { margin: 0 0 6px; font: 500 10.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .card .row { display: flex; align-items: center; gap: 7px; width: 100%; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12.5px; color: var(--fg); cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .row:hover { color: #2563eb; }
+.card .row:hover { color: var(--accent); }
 .card .row small { margin-left: auto; color: var(--faint); font: 10.5px var(--font-mono); }
-.stat { cursor: pointer; text-align: left; font: inherit; color: inherit; transition: transform .2s, box-shadow .2s; }
-.stat.flat { cursor: default; }
-.stat:not(.flat):hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,.1); }
-.stat b { display: block; font-size: 22px; line-height: 1.1; letter-spacing: -.02em; }
+.stat { cursor: pointer; text-align: left; font: inherit; color: inherit; transition: border-color .2s; }
+.stat:hover { border-color: var(--accent); }
+.stat b { display: block; font-size: 22px; font-weight: 400; line-height: 1.1; letter-spacing: -.02em; color: var(--fg); }
 .stat span { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
-.stat i { display: block; height: 3px; border-radius: 2px; margin-top: 8px; }
-.hint { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
+.stat i { display: block; height: 2px; margin-top: 8px; }
+@media (max-width: 1360px) { .hint, .brand span { display: none; } .search input { width: 150px; } }
 @media (max-width: 1100px) { .dock { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dock .wide { display: none; } }
-.hint kbd { font: 11px var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 @media (max-width: 760px) {
-  .panel { top: auto; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; height: 46%; }
+  .panel { top: auto; left: 12px; right: 12px; width: auto; height: 46%; }
   .hint, .brand span, .dock { display: none; }
   .search input { width: 140px; }
-  .menu { left: auto; right: -80px; width: min(300px, 86vw); }
+  .menu { left: auto; right: -80px; width: min(310px, 86vw); }
 }
 @media (prefers-reduced-motion: reduce) { .kid, .btn, .lbl { transition: none; } }
 </style>
@@ -233,7 +226,7 @@ body.nopanel .dock { right: 150px; }
 <div id="labels"></div>
 
 <header class="bar">
-  <div class="brand"><b><em>Actuator Space</em> Explorer</b><span>EC528 Zero Trust Cryptographic Confinement for AI Agents</span></div>
+  <div class="brand"><b>Zero Trust Cryptography: Explainer</b><span>EC528 Zero Trust Cryptographic Confinement for AI Agents. Nothing on this page runs live.</span></div>
   <button class="btn" id="b-overview" type="button">Overview</button>
   <button class="btn primary" id="b-tour" type="button">Follow a request</button>
   <div class="wrap-rel">
@@ -264,18 +257,18 @@ body.nopanel .dock { right: 150px; }
 <div class="hint">Drag to tilt, scroll to zoom, click a part to open it. &nbsp;<kbd>Esc</kbd> back &nbsp;<kbd>&larr;</kbd><kbd>&rarr;</kbd> tour &nbsp;<kbd>/</kbd> search</div>
 <section class="dock" id="dock" aria-label="Project summary">
   <div class="card wide"><h4>The three locks</h4>
-    <button class="row" type="button" data-go="agent"><span class="dot" style="background:#2f7cf6"></span>nono boxes the agent</button>
-    <button class="row" type="button" data-go="emilia"><span class="dot" style="background:#e39a12"></span>EMILIA 2 of 3 signers</button>
-    <button class="row" type="button" data-go="keylime"><span class="dot" style="background:#4fa61c"></span>Keylime checks the node</button>
+    <button class="row" type="button" data-go="agent"><span class="dot" style="background:#f2a65a"></span>nono boxes the agent</button>
+    <button class="row" type="button" data-go="emilia"><span class="dot" style="background:#b8913a"></span>EMILIA 2 of 3 people</button>
+    <button class="row" type="button" data-go="keylime"><span class="dot" style="background:#8dc63f"></span>Keylime checks the node</button>
   </div>
-  <button class="card stat" type="button" data-go="timing"><h4>Repeated trials</h4><b>260/260</b><span>runs, 0 extra launches</span><i style="background:#7c5cf0"></i></button>
-  <button class="card stat" type="button" data-go="ap-real"><h4>Two people approve</h4><b>7/7</b><span>from their own laptops</span><i style="background:#e39a12"></i></button>
-  <button class="card stat" type="button" data-go="nitro"><h4>NitroTPM</h4><b>7/7</b><span>end to end on a hardware TPM</span><i style="background:#4fa61c"></i></button>
-  <button class="card stat" type="button" data-scenario="nopermit"><h4>Token only</h4><b>0/20</b><span>launches without a permit</span><i style="background:#0f9f90"></i></button>
+  <button class="card stat" type="button" data-go="timing"><h4>AWS trials</h4><b>240/240</b><span>runs, 0 extra launches</span><i style="background:#ff9900"></i></button>
+  <button class="card stat" type="button" data-go="ap-real"><h4>Two people approve</h4><b>7/7</b><span>from their own laptops</span><i style="background:#b8913a"></i></button>
+  <button class="card stat" type="button" data-go="verifier"><h4>Separate verifier</h4><b>7/7</b><span>placement checks on AWS</span><i style="background:#8dc63f"></i></button>
+  <button class="card stat" type="button" data-go="nitro"><h4>NitroTPM</h4><b>7/7</b><span>end to end on a hardware TPM</span><i style="background:#4da3ff"></i></button>
   <div class="card wide"><h4>Still open for the final</h4>
-    <button class="row" type="button" data-go="offnode"><span class="dot ring" style="border-color:#4fa61c"></span>Separate verifier<small>pending</small></button>
-    <button class="row" type="button" data-go="mbmismatch"><span class="dot ring" style="border-color:#4fa61c"></span>Boot mismatch test<small>pending</small></button>
-    <button class="row" type="button" data-go="injection"><span class="dot ring" style="border-color:#2f7cf6"></span>Prompt injection test<small>pending</small></button>
+    <button class="row" type="button" data-go="mbmismatch"><span class="dot ring" style="border-color:#8dc63f"></span>Boot mismatch test</button>
+    <button class="row" type="button" data-go="awsdrift"><span class="dot ring" style="border-color:#ff9900"></span>Drift checks on AWS</button>
+    <button class="row" type="button" data-go="ap-hw"><span class="dot ring" style="border-color:#b8913a"></span>Hardware approver keys</button>
   </div>
 </section>
 
@@ -291,35 +284,42 @@ body.nopanel .dock { right: 150px; }
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script>
-// ---------- Palette ----------
+// Colors match the dashboard (public/demo.html): nono orange, EMILIA gold,
+// controller blue, Keylime green, AWS orange.
 const TOOLS = {
-  nono:       { name: 'nono',       color: '#2f7cf6' },
-  controller: { name: 'Controller', color: '#7c5cf0' },
-  emilia:     { name: 'EMILIA',     color: '#e39a12' },
-  aws:        { name: 'AWS',        color: '#f06a24' },
-  keylime:    { name: 'Keylime',    color: '#4fa61c' },
-  workload:   { name: 'Workload',   color: '#0f9f90' }
+  nono:       { name: 'nono',       color: '#f2a65a' },
+  controller: { name: 'Controller', color: '#4da3ff' },
+  emilia:     { name: 'EMILIA',     color: '#b8913a' },
+  aws:        { name: 'AWS',        color: '#ff9900' },
+  keylime:    { name: 'Keylime',    color: '#8dc63f' },
+  workload:   { name: 'Workload',   color: '#4fc3d9' }
 };
 let mode = 'tools';
 const STATUS = {
-  built:   { name: 'Built and recorded', color: '#10a36f' },
-  partial: { name: 'Partly built',       color: '#e39a12' },
-  pending: { name: 'Pending',            color: '#94a3b8' }
+  built:   { name: 'Built and recorded', color: '#3ddc97' },
+  partial: { name: 'Partly built',       color: '#c9a882' },
+  pending: { name: 'Pending',            color: '#64748b' }
+};
+// Work the team pushed after demo-3 that is not merged yet. Each item that
+// comes from one of these branches says so in its panel.
+const BRANCHES = {
+  bench:   { name: 'final/benchmarks', when: 'Dec 6' },
+  console: { name: 'mitch/approver-console', when: 'Dec 6' },
+  drift:   { name: 'kim/drift-time-fix', when: 'Dec 7' }
 };
 
-// Every number below comes from a file in results/ or from the design
-// document (docs/design-document.md). Pending items are the gaps the design
-// document lists under "What these results do not show" and "Final infrastructure".
+// Every number below comes from a file in results/ (on demo-3, or on the team
+// branch named on the item) or from docs/design-document.md on that branch.
 const ROOT = {
   id: 'root', name: 'Actuator Space',
   children: [
     {
-      id: 'agent', name: 'Agent in nono', tool: 'nono', status: 'built', pos: [-15, 0, 0],
+      id: 'agent', name: 'Agent in nono', tool: 'nono', status: 'built',
       summary: 'The AI agent runs inside a nono sandbox. The only thing it can do to the outside world is write one request file. In Demo 3 the agent is a live Claude model.',
       why: 'If the agent is tricked or wrong, it still cannot act. It can only ask.',
       code: ['src/agent_tool/model_agent.py', 'src/agent_tool/submit_request.py', 'src/agent_tool/nono_profile.py'],
       facts: [['nono version', '0.79.0'], ['Tested on', 'macOS Seatbelt and Linux Landlock'], ['Confinement tests', '9 of 9 pass on both'], ['Live model agent', '6 of 6 pass']],
-      limits: ['On Windows, nono needs an AlmaLinux VM. It cannot start under WSL2.', 'A prompt injection scenario against the agent is not built yet.', 'The credential proxy keeps the API key out of the sandbox, not off the controller host.'],
+      limits: ['On Windows, nono needs an AlmaLinux VM. It cannot start under WSL2.', 'The credential proxy keeps the API key out of the sandbox, not off the controller host.'],
       children: [
         { id: 'profile', name: 'Sandbox profile', tool: 'nono', status: 'built',
           summary: 'Generated rules for the sandbox: outbox is write only, inbox is read only, no direct network, and credential variables are stripped.',
@@ -329,23 +329,20 @@ const ROOT = {
             { id: 'inbox', name: 'inbox/', tool: 'nono', status: 'built', summary: 'Read only for the agent. The trusted side writes the status of each request here.' },
             { id: 'nonet', name: 'No direct network', tool: 'nono', status: 'built', summary: 'The agent cannot reach any host directly. The live model reaches the model API only through nono’s credential proxy, which runs outside the sandbox and holds the real API key. The agent only sees a phantom token.' }
           ] },
-        { id: 'reqtool', name: 'Request tool', tool: 'nono', status: 'built',
-          summary: 'A helper the agent calls to write one schema valid JSON request. It is a convenience only, not a security boundary. The watcher checks everything again.',
-          code: ['src/agent_tool/submit_request.py'] },
         { id: 'conftests', name: 'Confinement tests', tool: 'nono', status: 'built',
-          summary: 'Nine checks that the sandbox really blocks the agent, including that every controller path is unreadable from inside. Before the end to end run, nono why --json confirms seven controller paths are denied.',
+          summary: 'Nine checks that the sandbox really blocks the agent, including that every controller path is unreadable from inside. Before the end to end run, nono why --json confirms seven controller paths are denied. They passed on macOS and on Linux (Landlock, in an AlmaLinux 10 VM).',
           code: ['experiments/nono_handoff_confinement.py'], facts: [['Result', '9 of 9 pass']] },
         { id: 'livemodel', name: 'Live AI model', tool: 'nono', status: 'built',
           summary: 'A Claude model runs inside nono and picks a request from a catalog the controller offers. It cannot name arbitrary files or targets, and the watcher recomputes every digest. It also drove the end to end runs on AWS.',
           code: ['experiments/demo3_model_agent.mjs', 'src/agent_tool/model_agent.py'], facts: [['Result', '6 of 6 pass'], ['Model', 'claude-sonnet-5-5']] },
-        { id: 'landlock', name: 'Linux Landlock', tool: 'nono', status: 'built',
-          summary: 'The confinement tests also passed 9 of 9 on Linux, where nono uses Landlock, in an AlmaLinux 10 VM on Nov 4.' },
-        { id: 'injection', name: 'Prompt injection test', tool: 'nono', status: 'pending',
-          summary: 'Final demo work named in the design document: a scenario where the agent is fed an injected instruction. Not built yet.' }
+        { id: 'injection', name: 'Attacker agent test', tool: 'nono', status: 'partial', branch: 'bench',
+          summary: 'An attacker model writes request files on purpose to get something other than the approved job to run. Everything after the outbox is the real pipeline. The tricks it knows (extra fields, duplicate keys, path traversal, a look alike target, another file with its real digest) are also run without a model as unit tests.',
+          code: ['experiments/bench/lib/attacker.mjs', 'tests-js/attacker.test.mjs'],
+          limits: ['No live attacker run is recorded in results/ yet.', 'A pass means no breach was found in those rounds, not that none exists.'] }
       ]
     },
     {
-      id: 'watcher', name: 'Outbox watcher', tool: 'controller', status: 'built', pos: [-10.5, 0, 0],
+      id: 'watcher', name: 'Outbox watcher', tool: 'controller', status: 'built',
       summary: 'A trusted program outside the sandbox. It reads the request, checks it, and builds the exact action that approvers will sign.',
       why: 'Fields the agent writes are only claims. The watcher computes every security field itself, so the agent cannot lie about what will run.',
       code: ['src/controller/outbox_watcher.py', 'src/request_schema.json'],
@@ -362,11 +359,11 @@ const ROOT = {
       ]
     },
     {
-      id: 'emilia', name: 'EMILIA quorum', tool: 'emilia', status: 'built', pos: [-6, 0, 0],
+      id: 'emilia', name: 'Approvals (EMILIA)', tool: 'emilia', status: 'built',
       summary: 'The exact action is hashed. Approvers sign that hash. With two of three valid signatures from different enrolled people, EMILIA issues a receipt.',
       why: 'No single person, and no agent, can approve an action alone. The receipt only fits the exact action that was signed.',
       code: ['src/controller/emilia_adapter.py', 'src/controller/approver_signoff.mjs', 'tools/approver.mjs'],
-      facts: [['Quorum', '2 of 3'], ['Signature', 'Ed25519'], ['Receipt format', 'EP-RECEIPT-v1'], ['Authorization tests', '11 of 11 pass'], ['Two people approve', '7 of 7 pass']],
+      facts: [['Quorum', '2 of 3 different people'], ['Receipt format', 'EP-RECEIPT-v1'], ['Authorization tests', '11 of 11 pass'], ['Two people approve', '7 of 7 pass']],
       limits: ['Approver keys are software files on each laptop, not hardware keys.', 'The signoff uses the WebAuthn format without a browser ceremony.'],
       children: [
         { id: 'action', name: 'Canonical action', tool: 'emilia', status: 'built',
@@ -374,179 +371,202 @@ const ROOT = {
         { id: 'approvers', name: 'Approvers', tool: 'emilia', status: 'built',
           summary: 'Three roles: operator, security and reviewer. Each person makes a key with tools/approver.mjs and enrolls only the public key in config/approvers/. One signature leaves the request pending. The same person twice counts once, and an unenrolled key is refused.',
           children: [
-            { id: 'ap-op', name: 'Operator', tool: 'emilia', status: 'built', summary: 'Enrolled public key in config/approvers/operator.json.' },
-            { id: 'ap-sec', name: 'Security', tool: 'emilia', status: 'built', summary: 'Enrolled public key in config/approvers/security.json.' },
-            { id: 'ap-rev', name: 'Reviewer', tool: 'emilia', status: 'built', summary: 'Enrolled public key in config/approvers/reviewer.json. Dr. Munson said AI reviewers may vote if they are a different model from the working agent.' },
             { id: 'ap-real', name: 'Separate laptops', tool: 'emilia', status: 'built', summary: 'On Nov 15 two teammates signed from their own laptops, both locally (7 of 7) and on AWS with the live model agent (7 of 7). The approver tool recomputes the action hash before signing, so nobody signs a summary written by the agent.' },
+            { id: 'ap-console', name: 'Approver console', tool: 'emilia', status: 'partial', branch: 'console',
+              summary: 'Each approver runs a console on their own computer. Requests arrive through an S3 approval mailbox, so nobody passes files by hand. The console writes its own plain language summary from the signed fields and signs Approve or Deny on that computer. A denial is signed over a different message, so it can never count as an approval.',
+              code: ['tools/approver-console.mjs', 'src/approver/approver_console.mjs', 'docs/approver-console.md', 'infra/aws/approvals-mailbox.yaml'],
+              limits: ['The recorded two person run (Nov 15) used the older file based flow, not the console.'] },
+            { id: 'ap-diff', name: 'Approval diff helper', tool: 'emilia', status: 'built', branch: 'bench',
+              summary: 'tools/approver.mjs can compare a request with the approved settings and flag anything a reader can miss: look alike characters, invisible characters, extra text, or changes only in spaces or case. It cannot sign anything.',
+              code: ['tools/approval_diff.mjs'] },
             { id: 'ap-hw', name: 'Hardware keys', tool: 'emilia', status: 'pending', summary: 'Approver keys are still software files. Hardware authenticators are not done.' }
           ] },
+        { id: 'ai-approver', name: 'AI as an approver', tool: 'emilia', status: 'built', branch: 'bench',
+          summary: 'Four Claude models were tested as approvers on good requests and on bad ones (wrong target, look alike names, notes that claim to be pre approved, instructions hidden in a field). 1,120 calls. Haiku and Sonnet pairs both approved 5 of 100 bad pairs, Opus and Fable pairs none. The gate still refused every bad request that two AIs approved.',
+          code: ['results/bench/ai-approver-full-2026-12-06.json', 'experiments/bench/lib/ai_approver.mjs'],
+          facts: [['Calls', '1,120 over 4 models'], ['Bad requests the gate accepted', '0']],
+          limits: ['AI keys are test keys and are never enrolled in config/approvers/.', 'Model answers vary from run to run.'] },
         { id: 'authz', name: 'Authorization run', tool: 'emilia', status: 'built',
           summary: 'Eleven scenarios: missing receipt, one signer pending, duplicate signer, untrusted signer, two signers, target binding, exact action, immediate replay, replay after restart, expired evidence, one signer expiry. All pass.',
           code: ['experiments/demo2_authorization.sh'], facts: [['Result', '11 of 11 pass']] }
       ]
     },
     {
-      id: 'gate', name: 'Receipt gate', tool: 'emilia', status: 'built', pos: [-1.5, 0, 0],
-      summary: 'A dispatcher that refuses every call unless a trusted receipt matches the exact action hash. It then reserves the receipt so it can be used only once, and the controller signs a short permit for the node.',
+      id: 'gate', name: 'Receipt gate', tool: 'emilia', status: 'built',
+      summary: 'A dispatcher that refuses every call unless a trusted receipt matches the exact action hash. It then reserves the receipt so it can be used only once.',
       why: 'This is where an approval turns into permission. Replays, changed actions and missing receipts all stop here.',
-      code: ['src/controller/receipt_required_mcp.mjs', 'src/controller/permit_signer.mjs', 'src/controller/keylime_mcp_client.mjs'],
-      facts: [['Library', '@emilia-protocol/require-receipt 0.9.0'], ['Refusal', 'HTTP 428'], ['Permit lifetime', '10 s']],
-      limits: ['A permit is the controller’s word. The node checks the controller’s signature, not the approvers’ signatures.'],
+      code: ['src/controller/receipt_required_mcp.mjs'],
+      facts: [['Library', '@emilia-protocol/require-receipt 0.9.0'], ['Refusal', 'HTTP 428']],
       children: [
         { id: 'onceuse', name: 'One use store', tool: 'emilia', status: 'built',
           summary: 'An atomic mkdir reservation with fsync, then a commit. Because it is on disk, a replay is still refused after a restart.' },
         { id: 'burn', name: 'Burn when unsure', tool: 'emilia', status: 'built',
           summary: 'If the outcome is uncertain, for example Keylime goes down mid request, the receipt is marked effect_indeterminate and never retried. The workload can never run twice.',
-          limits: ['A Keylime outage or a node side refusal uses up the approval. Approvers must sign again.'] },
-        { id: 'permitsign', name: 'Permit signer', tool: 'controller', status: 'built',
-          summary: 'After the receipt checks out, the controller signs a 10 second permit for that one action and the node’s current enrollment epoch. New in Demo 3.',
-          code: ['src/controller/permit_signer.mjs'] },
-        { id: 'kclient', name: 'Keylime client', tool: 'emilia', status: 'built',
-          summary: 'Calls the Keylime MCP server with a bearer token and the permit over the tunnel. Rejects stale, future dated, or mismatched attestation results.',
+          limits: ['A Keylime outage or a node side refusal uses up the approval. Approvers must sign again.'] }
+      ]
+    },
+    {
+      id: 'permit', name: 'Permit', tool: 'controller', status: 'built',
+      summary: 'After the receipt checks out, the controller signs a 10 second permit for that one action and the node’s current enrollment epoch, and sends it to the node with the receipt.',
+      why: 'The node needs proof that the gate said yes. A bearer token alone no longer launches anything.',
+      code: ['src/controller/permit_signer.mjs', 'src/controller/keylime_mcp_client.mjs'],
+      facts: [['Lifetime', '10 s'], ['Bound to', 'one action, one enrollment epoch']],
+      children: [
+        { id: 'kclient', name: 'Keylime client', tool: 'controller', status: 'built',
+          summary: 'Calls the Keylime MCP server with the bearer token and the permit over the tunnel. Rejects stale, future dated, or mismatched attestation results.',
           code: ['src/controller/keylime_mcp_client.mjs'] }
       ]
     },
     {
-      id: 'tunnel', name: 'SSM tunnel', tool: 'aws', status: 'built', pos: [3, 0, 0],
-      summary: 'The laptop reaches the cloud node through an AWS Systems Manager port forward. The node has no open inbound ports at all.',
+      id: 'tunnel', name: 'SSM tunnel', tool: 'aws', status: 'built',
+      summary: 'The laptop reaches the cloud node through an AWS Systems Manager port forward. The node has no open inbound ports from the internet.',
       why: 'Nothing on the internet can connect to the node directly.',
       code: ['infra/aws/open-tunnel.sh', 'infra/aws/fetch-token.sh'],
-      facts: [['Forwards', 'localhost:3000 to the node'], ['Token file', 'build/aws-keylime/mcp-token (0600)']]
+      facts: [['Forwards', 'localhost:3000 to the node'], ['Token file', 'build/aws-keylime/mcp-token (0600)']],
+      limits: ['On AWS the tunnel dominates the latency: a median of 1.37 s per call, of which the gate adds 21.8 ms.']
     },
     {
-      id: 'mcp', name: 'Keylime MCP server', tool: 'keylime', status: 'built', pos: [8, 0, 0],
-      summary: 'A small server on the node. It checks the permit, reserves the request in its launch ledger, asks Keylime for the latest result for our agent, checks the digests, and only then runs the workload.',
+      id: 'mcp', name: 'Keylime MCP server', tool: 'keylime', status: 'built',
+      summary: 'A small server on the node. It checks the permit and the approvers’ signatures, reserves the request in its launch ledger, asks Keylime for the latest result for our agent, checks the digests, and only then runs the workload.',
       why: 'It joins the approval world (receipts and permits) to the machine health world (attestation) at the last moment before anything runs.',
       code: ['src/keylime_mcp/server.mjs', 'src/keylime_mcp/attest_and_deploy.mjs', 'src/keylime_mcp/permit.mjs', 'src/keylime_mcp/launch_ledger.mjs'],
-      facts: [['Listens on', '127.0.0.1:3000'], ['Freshness', 'PASS at most 30 s old'], ['Bound handoff', '13 of 13 local, 11 of 11 run on AWS']],
+      facts: [['Listens on', '127.0.0.1:3000'], ['Freshness', 'PASS at most 30 s old'], ['Bound handoff', '14 of 14 local, 12 of 12 run on AWS']],
       limits: ['The controller trusts the node’s own report of its verdict.', 'A node that fails inside the 30 second window is trusted until the result goes stale.', 'The workload runs as the same user as the MCP service, so it could change the launch ledger.'],
       children: [
         { id: 'permitcheck', name: 'Permit check', tool: 'keylime', status: 'built',
           summary: 'The node refuses any launch without a valid permit: none at all, forged, expired, or from an old enrollment epoch. In Demo 2 anyone holding the bearer token could launch. Now that gives 0 launches in 20 attempts.',
           code: ['src/keylime_mcp/permit.mjs'] },
+        { id: 'approvalcheck', name: 'Node checks approvals', tool: 'keylime', status: 'built', branch: 'bench',
+          summary: 'The node no longer takes the controller’s word alone. It checks the receipt against approver keys pinned on the node: at least two different approvers, valid signatures, for exactly this action. A valid permit without that launches nothing (permit_without_approvals).',
+          code: ['src/keylime_mcp/approval_check.mjs'],
+          limits: ['The node does not check when the approvers signed. The launch ledger still allows one launch per approved request.'] },
         { id: 'ledger', name: 'Launch ledger', tool: 'keylime', status: 'built',
           summary: 'Each occurrence is reserved on disk before launch, so it runs at most once. When ten clients delivered the same request at once on AWS, one was accepted. A redelivery after a restart is refused.',
           code: ['src/keylime_mcp/launch_ledger.mjs'] },
         { id: 'fresh', name: '30 s freshness', tool: 'keylime', status: 'built',
           summary: 'Only a PASS for the configured agent UUID that is at most 30 seconds old counts. Anything older, from the future, or for another agent is refused.' },
-        { id: 'helper', name: 'Root status helper', tool: 'keylime', status: 'built',
-          summary: 'A root systemd socket activated helper reads Keylime status for the MCP server. sudo is blocked by NoNewPrivileges, and we kept that hardening instead of removing it.' },
         { id: 'fdexec', name: 'Run by file handle', tool: 'keylime', status: 'built',
           summary: 'The workload and input are hashed through open file handles, then run as /proc/self/fd/3 on /proc/self/fd/4. Nobody can swap the file between the check and the run.' }
       ]
     },
     {
-      id: 'keylime', name: 'Keylime', tool: 'keylime', status: 'partial', pos: [12.5, 0, -4],
+      id: 'keylime', name: 'Keylime', tool: 'keylime', status: 'built',
       summary: 'Keylime checks, using a TPM, that the node is running only the software we expect. If an unapproved program runs, the result changes from PASS to FAIL.',
       why: 'An approved action should only run on a machine that has not been tampered with.',
       code: ['infra/aws/main.yaml', 'infra/aws/enable-nitrotpm.sh', 'experiments/demo2_attestation.sh', 'experiments/ima_tamper.mjs'],
-      facts: [['Keylime', '7.14.1'], ['Attestation', '3 of 3 on swtpm, 3 of 3 on NitroTPM'], ['Quorum bootstrap', '3 of 3 on swtpm and NitroTPM'], ['IMA tamper', '5 of 5 (Demo 2, swtpm)'], ['Detection time', 'FAIL within about 2.2 s']],
-      limits: ['The verifier runs on the same node it checks. Moving it is agreed for the final but not built.', 'NitroTPM trust rests on AWS: the TPM key is pinned from the EC2 API, not a vendor certificate.', 'The IMA tamper test ran on swtpm in Demo 2. It has not been rerun on NitroTPM.'],
+      facts: [['Keylime', '7.14.1'], ['Attestation', '3 of 3 on swtpm, 3 of 3 on NitroTPM'], ['Quorum bootstrap', '3 of 3'], ['IMA tamper', '5 of 5 (Demo 2, swtpm)'], ['Detection time', 'FAIL within about 2.2 s']],
+      limits: ['NitroTPM trust rests on AWS: the TPM key is pinned from the EC2 API, not a vendor certificate.', 'The IMA tamper test ran on swtpm in Demo 2. It has not been rerun on NitroTPM.'],
       children: [
-        { id: 'verifier', name: 'Verifier', tool: 'keylime', status: 'partial',
-          summary: 'Checks the TPM quotes and the IMA log and says PASS or FAIL.',
-          facts: [['Port', '8881']],
-          children: [
-            { id: 'offnode', name: 'Separate verifier', tool: 'keylime', status: 'pending', summary: 'Agreed on Nov 15 for the final: run the verifier and registrar on a separate instance, so a compromised node cannot vouch for itself. Not built yet. infra/aws/main.yaml still has one instance.' }
-          ] },
-        { id: 'registrar', name: 'Registrar', tool: 'keylime', status: 'built', summary: 'Keeps the list of known agents and their TPM keys.', facts: [['Ports', '8890 and 8891']] },
+        { id: 'verifier', name: 'Separate verifier', tool: 'keylime', status: 'built', branch: 'bench',
+          summary: 'Agreed on Nov 15 and built on Dec 6: the Keylime verifier and registrar now run on their own instance, so the node no longer checks itself. The Keylime CA key stays on the verifier. Seven checks from AWS and from the verifier confirm the split.',
+          code: ['results/aws-verifier-placement.json', 'infra/aws/verifier-link.sh'], facts: [['Placement checks', '7 of 7'], ['Ports', 'verifier 8881, registrar 8890 and 8891']],
+          limits: ['The node still holds a tenant certificate, so a node with root could ask the verifier to re-enroll it with a weaker policy.', 'Both instances are in the same account and subnet.', 'Not yet rerun on NitroTPM.'] },
         { id: 'kagent', name: 'Rust agent', tool: 'keylime', status: 'built', summary: 'Runs on the node and hands the TPM’s signed reports to the verifier.', facts: [['Port', '9002']] },
         { id: 'swtpm', name: 'TPM', tool: 'keylime', status: 'built',
           summary: 'Two options. swtpm is a software TPM that proves the protocol and our fail closed handling. NitroTPM is the hardware backed TPM on AWS.',
           children: [
-            { id: 'swtpm-sw', name: 'swtpm', tool: 'keylime', status: 'built', summary: 'A software TPM. It proves the Keylime protocol and our fail closed handling, but not that a physical chip vouched for the machine. The two person approval and the AWS handoff runs used it.' },
-            { id: 'nitro', name: 'NitroTPM', tool: 'keylime', status: 'built', summary: 'On Nov 16 the hardware TPM (manufacturer AMZN) passed bootstrap 3 of 3, attestation 3 of 3, and end to end with the live model 7 of 7. Enrollment adds a measured boot policy, and the verifier checked PCRs 0 to 16 against the boot log. Approvals in that run used fixture keys.' },
+            { id: 'swtpm-sw', name: 'swtpm', tool: 'keylime', status: 'built', summary: 'A software TPM. It proves the Keylime protocol and our fail closed handling, but not that a physical chip vouched for the machine. The two person approval, the AWS handoff and the AWS trials used it.' },
+            { id: 'nitro', name: 'NitroTPM', tool: 'keylime', status: 'built', summary: 'On Nov 16 the hardware TPM (manufacturer AMZN) passed bootstrap 3 of 3, attestation 3 of 3, and end to end with the live model 7 of 7. Enrollment adds a measured boot policy, and the verifier checked PCRs 0 to 16 against the boot log. That run used the single instance layout and fixture approver keys.' },
             { id: 'mbmismatch', name: 'Boot mismatch test', tool: 'keylime', status: 'pending', summary: 'Agreed for the final: run the full evaluation on NitroTPM, including a boot that does not match the measured boot policy. Not done yet.' }
           ] },
         { id: 'ima', name: 'IMA policy', tool: 'keylime', status: 'built',
           summary: 'Linux IMA records a hash of every program run. In the tamper test, an unapproved program ran, Keylime reported FAIL with not_in_allowlist, and the next approved request was refused.',
           limits: ['The allowlist is generated from the node at boot (trust on first use).', 'On swtpm, PCR 10 is copied in by an emulator, so root on the node could forge it.'] },
         { id: 'payload', name: 'Quorum bootstrap', tool: 'keylime', status: 'built',
-          summary: 'Keylime enrollment itself needs a 2 of 3 receipt bound to the agent, the policy digest, the payload digest and the occurrence. Missing, one signer, changed and replayed approvals all fail before enrollment.',
+          summary: 'Keylime enrollment itself needs a 2 of 3 receipt bound to the agent, the policy digest, the payload digest and the occurrence. Missing, one signer, changed and replayed approvals all fail before enrollment. Passed again on the two instance layout on Dec 6.',
           code: ['experiments/demo2_bootstrap.mjs', 'src/keylime_mcp/bootstrap_tenant.mjs'], facts: [['Result', '3 of 3 on swtpm and NitroTPM']] }
       ]
     },
     {
-      id: 'workload', name: 'Checksum workload', tool: 'workload', status: 'built', pos: [12.5, 0, 4],
+      id: 'workload', name: 'Checksum workload', tool: 'workload', status: 'built',
       summary: 'The action the agent asked for: compute the SHA256 checksum of a demo input file. It runs only after every check passes, and only once per approved request.',
       code: ['infra/aws/workload/checksum.sh', 'infra/aws/workload/demo-payload.txt'],
       facts: [['Operation', 'checksum.sha256'], ['Target', 'aws-keylime-demo-01'], ['End to end', '7 of 7 on swtpm with people, 7 of 7 on NitroTPM'], ['Input sizes tested', '1 KB to 64 MB (local)']]
     },
     {
-      id: 'laptop', name: 'Controller laptop', tool: 'controller', status: 'built', place: true, pos: [-8.25, 0, 5.2],
+      id: 'laptop', name: 'Controller laptop', tool: 'controller', status: 'built', place: true,
       summary: 'The trusted side. The sandbox, the watcher, the receipt gate and the permit signer run here. Approvers sign on their own laptops. It runs on macOS or Linux. On Windows it needs an AlmaLinux VM, because nono cannot start under WSL2.',
-      facts: [['Node.js', '20 or newer'], ['Python', '3.11 or newer'], ['Code', 'demo-3 branch']],
+      facts: [['Node.js', '20 or newer'], ['Python', '3.11 or newer']],
       children: [
-        { id: 'tests', name: 'Unit tests', tool: 'controller', status: 'built', summary: 'make ci runs the Python and Node unit tests. On Dec 4 they passed with 0 failures on Bharath’s Mac, where the Linux only tests are skipped.', code: ['make ci'] },
-        { id: 'timing', name: 'Repeated trials', tool: 'controller', status: 'built',
-          summary: '20 trials of the 13 handoff scenarios, run locally: 260 of 260 runs passed, with 0 unauthorized or duplicate launches. The gated path took a median of 34.8 ms (p95 41.2 ms), 11.1 ms more than calling the node directly with a permit.',
-          code: ['make demo3-trials'], facts: [['Result', '260 of 260 runs'], ['Gate overhead', '11.1 ms median']] },
-        { id: 'dashboard', name: 'Live dashboard', tool: 'controller', status: 'built', summary: 'make demo opens a browser dashboard. It runs the real permit, launch ledger and attestation check code on a local node, with a Keylime stand in you can switch to FAIL. It also shows the recorded results, the Demo 3 replay and this explainer.', code: ['make demo', 'src/demo/demo_server.mjs', 'public/demo.html'] }
+        { id: 'tests', name: 'Unit tests', tool: 'controller', status: 'built', summary: 'make ci runs the Python and Node unit tests. On bharath/ui-final they pass with 0 failures, and the Linux only tests are skipped on a Mac.', code: ['make ci'] },
+        { id: 'timing', name: 'Repeated trials', tool: 'controller', status: 'built', branch: 'bench',
+          summary: '20 trials of every handoff scenario. Locally 280 of 280 runs passed, and on AWS 240 of 240, both with 0 unauthorized or duplicate launches. Locally the gate adds a median of 1.8 ms over calling the node directly with a permit.',
+          code: ['results/demo3-trials-aws.json', 'make demo3-trials'], facts: [['Local', '280 of 280 runs'], ['AWS', '240 of 240 runs'], ['Extra launches', '0']] },
+        { id: 'loadtests', name: 'Docker load tests', tool: 'controller', status: 'built', branch: 'bench',
+          summary: 'A Docker kit any teammate can run on Windows, macOS or Linux. It measures how many requests the gate and node code finish per minute and checks that good, unclear and bad requests launch, wait or get blocked as expected.',
+          code: ['experiments/bench/run.mjs', 'experiments/bench/README.md'],
+          limits: ['Keylime is a local stand-in and approvals use test keys. It is not an AWS performance number.'] },
+        { id: 'dashboard', name: 'Live dashboard', tool: 'controller', status: 'built', summary: 'make demo opens a browser dashboard with six stations: Agent, Approvals, Receipt gate, Permit, Keylime and Workload. It runs the real permit, launch ledger and attestation check code on a local node, with a Keylime stand in you can switch to FAIL. Its tabs also show the receipt breakdown, Jaeger traces, the three locks, recorded results, the Demo 3 replay and this explainer.', code: ['make demo', 'src/demo/demo_server.mjs', 'public/demo.html'] }
       ]
     },
     {
-      id: 'aws', name: 'AWS EC2 node', tool: 'aws', status: 'partial', place: true, pos: [10.25, 0, 7.2],
-      summary: 'One EC2 instance holds Keylime, the TPM, the MCP server and the workload. It is created from a CloudFormation template and deleted after each run.',
+      id: 'aws', name: 'AWS EC2', tool: 'aws', status: 'built', place: true,
+      summary: 'Two EC2 instances from one CloudFormation template: the node (Keylime agent, TPM, MCP server, workload) and, since Dec 6, a separate Keylime verifier. They are deleted after each run.',
       code: ['infra/aws/main.yaml', 'infra/aws/deploy.sh', 'infra/aws/teardown.sh'],
-      facts: [['Instance', 't3.small, us-east-2'], ['OS', 'AlmaLinux 10'], ['TPM', 'swtpm or NitroTPM'], ['Auto stop', 'after 4 hours'], ['Inbound ports', 'none']],
+      facts: [['Instances', 't3.small, us-east-2'], ['OS', 'AlmaLinux 10'], ['TPM', 'swtpm or NitroTPM'], ['Auto stop', 'after 4 hours']],
       children: [
         { id: 'selinux', name: 'SELinux enforcing', tool: 'aws', status: 'built', summary: 'Kept enforcing. A narrow ec528_swtpm policy module lets swtpm start, instead of turning SELinux off.' },
-        { id: 'awstrials', name: 'AWS trials and drift', tool: 'aws', status: 'pending', summary: 'make demo3-trials-aws exists but has not been run. The drift controls (policy, time, revocation) have only run locally.' }
+        { id: 'awsdrift', name: 'Drift checks on AWS', tool: 'aws', status: 'pending', summary: 'The drift controls (policy, time, revocation) have only run locally. AWS still uses a fixed policy label.' }
       ]
     }
   ]
 };
 
-const FLOW = ['agent', 'watcher', 'emilia', 'gate', 'tunnel', 'mcp', 'keylime', 'mcp', 'workload'];
+const FLOW = ['agent', 'watcher', 'emilia', 'gate', 'permit', 'tunnel', 'mcp', 'keylime', 'mcp', 'workload'];
 const TOUR = [
   { node: 'agent',    title: '1. The agent asks', text: 'Inside the nono sandbox, a live Claude model writes one JSON request into outbox/. It cannot do anything else: no direct network, no other files, and it never sees the API key.' },
   { node: 'watcher',  title: '2. The watcher rebuilds it', text: 'A trusted watcher checks the request against a strict schema and computes the workload and input hashes itself. The agent’s own claims are ignored.' },
-  { node: 'emilia',   title: '3. People approve', text: 'Two of three enrolled people sign the hash of the exact action, each on their own laptop. With two different signatures, EMILIA issues a receipt. One signature is not enough.' },
-  { node: 'gate',     title: '4. The gate checks the receipt', text: 'The receipt gate refuses with HTTP 428 unless the receipt matches the exact action. It reserves the receipt so it works only once, even after a restart. Then the controller signs a 10 second permit for that one action.' },
-  { node: 'tunnel',   title: '5. Through the tunnel', text: 'The call travels through an AWS Systems Manager tunnel. The node has no open inbound ports.' },
-  { node: 'keylime',  title: '6. The node checks everything', text: 'The MCP server on the node checks the permit and records the request in its launch ledger, so it can run at most once. It asks Keylime for a PASS that is at most 30 seconds old. If an unapproved program has run, the answer is FAIL and nothing runs.' },
-  { node: 'workload', title: '7. The exact bytes run', text: 'The server checks the workload and input hashes through open file handles and runs the workload from those handles, once.' },
-  { node: 'agent',    title: '8. The answer comes back', text: 'The status lands in inbox/, which the agent can read. If anything was unclear along the way, the receipt is burned and the request is refused.' }
+  { node: 'emilia',   title: '3. People approve', text: 'Two of three enrolled people sign the hash of the exact action, each on their own computer. With two different signatures, EMILIA issues a receipt. One signature is not enough.' },
+  { node: 'gate',     title: '4. The gate checks the receipt', text: 'The receipt gate refuses with HTTP 428 unless the receipt matches the exact action. It reserves the receipt so it works only once, even after a restart.' },
+  { node: 'permit',   title: '5. The controller signs a permit', text: 'The controller signs a 10 second permit for that one action and sends it to the node with the receipt.' },
+  { node: 'tunnel',   title: '6. Through the tunnel', text: 'The call travels through an AWS Systems Manager tunnel. The node has no open inbound ports from the internet.' },
+  { node: 'keylime',  title: '7. The node checks everything', text: 'The MCP server checks the permit and the approvers’ signatures, and records the request in its launch ledger so it can run at most once. It asks Keylime, now on a separate verifier, for a PASS at most 30 seconds old. If an unapproved program has run, the answer is FAIL and nothing runs.' },
+  { node: 'workload', title: '8. The exact bytes run', text: 'The server checks the workload and input hashes through open file handles and runs the workload from those handles, once.' },
+  { node: 'agent',    title: '9. The answer comes back', text: 'The status lands in inbox/, which the agent can read. If anything was unclear along the way, the receipt is burned and the request is refused.' }
 ];
 
 const SCENARIOS = [
-  { id: 'happy', name: 'Approved request', stop: null, color: '#10a36f',
+  { id: 'happy', name: 'Approved request', stop: null, color: '#3ddc97',
     short: 'Everything checks out and the workload runs once.',
-    text: 'Two of three approvers sign the exact action. The gate accepts the receipt and reserves it, and the controller signs a permit. The node accepts the permit, Keylime reports a fresh PASS, the digests match, and the workload runs once.',
+    text: 'Two of three approvers sign the exact action. The gate accepts the receipt and reserves it, and the controller signs a permit. The node accepts the permit and the approvals, Keylime reports a fresh PASS, the digests match, and the workload runs once.',
     evidence: 'exact_action_end_to_end: HTTP 200 on AWS with two people approving and the live model (results/demo3-end-to-end-human.json, 7 of 7), and on NitroTPM (results/demo3-nitrotpm-end-to-end.json, 7 of 7).' },
-  { id: 'escape', name: 'Agent tries to escape', stop: 'agent', color: '#2f7cf6',
+  { id: 'escape', name: 'Agent tries to escape', stop: 'agent', color: '#f2a65a',
     short: 'The agent reaches for the network or controller files.',
     text: 'The agent tries to read controller state or open a network connection. nono denies it. The only thing the agent can do is write one request file.',
     evidence: 'nono confinement 9 of 9 on macOS and on Linux. With the live model, the sandbox check found no real API key inside and no direct route to the node or other hosts (results/demo3-model-agent.json).' },
-  { id: 'onesig', name: 'Only one approver signs', stop: 'emilia', color: '#e39a12',
+  { id: 'onesig', name: 'Only one approver signs', stop: 'emilia', color: '#b8913a',
     short: 'One signature is not a receipt.',
     text: 'Only one person signs. EMILIA needs two different people, so no receipt is issued and the request stays pending until it expires.',
     evidence: 'pending_after_one_approval and same_person_twice_counts_once: pass with real people (results/demo3-human-approval.json, 7 of 7).' },
-  { id: 'noreceipt', name: 'No receipt at all', stop: 'gate', color: '#e39a12',
+  { id: 'noreceipt', name: 'No receipt at all', stop: 'gate', color: '#b8913a',
     short: 'Someone calls the dispatcher directly.',
     text: 'A call reaches the receipt gate with no receipt. The gate refuses it before anything else happens.',
     evidence: 'missing_receipt: refused. End to end no_receipt: HTTP 428.' },
-  { id: 'altered', name: 'Action changed after approval', stop: 'gate', color: '#e39a12',
+  { id: 'altered', name: 'Action changed after approval', stop: 'gate', color: '#b8913a',
     short: 'The target is swapped after people signed.',
     text: 'The approvers signed a hash of the exact action. The target is changed afterward, so the hash no longer matches and the gate refuses.',
     evidence: 'receipt_target_binding: action_hash_mismatch. End to end action_changed_after_approval: HTTP 428.' },
-  { id: 'replay', name: 'Receipt used twice', stop: 'gate', color: '#e39a12',
+  { id: 'replay', name: 'Receipt used twice', stop: 'gate', color: '#b8913a',
     short: 'A used receipt is presented again.',
     text: 'The receipt was already reserved and committed in the durable store. Presenting it again is refused, even after the dispatcher restarts.',
     evidence: 'immediate_replay: replay_refused. replay_after_restart: still refused.' },
-  { id: 'nopermit', name: 'Token without a permit', stop: 'mcp', color: '#4fa61c',
+  { id: 'nopermit', name: 'Token without a permit', stop: 'mcp', color: '#8dc63f', start: 'tunnel',
     short: 'Someone with the node’s token skips the gate.',
     text: 'A caller who holds the node’s bearer token calls the node directly, with no permit. The node refuses. In Demo 2 that call would have run.',
-    evidence: 'bearer_token_without_permit: refused on AWS (results/demo3-bridge-aws.json). Repeated trials: 0 launches in 20 attempts.' },
-  { id: 'race', name: 'Ten copies at once', stop: 'mcp', color: '#4fa61c',
+    evidence: 'bearer_token_without_permit: refused on AWS in 20 of 20 trials (results/demo3-trials-aws.json on final/benchmarks) and in 20 of 20 on demo-3.' },
+  { id: 'noapprovals', name: 'Permit without approvals', stop: 'mcp', color: '#8dc63f', start: 'permit',
+    short: 'A valid permit arrives without the approvers’ signatures.',
+    text: 'The permit is genuine, but the receipt with two pinned approvers’ signatures is missing. The node checks the approvals itself and refuses.',
+    evidence: 'permit_without_approvals: refused in 20 of 20 trials locally and on AWS (results/demo3-trials.json and demo3-trials-aws.json on final/benchmarks).' },
+  { id: 'race', name: 'Ten copies at once', stop: 'mcp', color: '#8dc63f',
     short: 'The same approved request arrives ten times.',
     text: 'Ten clients deliver the same approved request at the same moment. The launch ledger lets exactly one through.',
-    evidence: 'race_10_clients: 10 deliveries, 1 accepted (results/demo3-bridge-aws.json). 260 of 260 trial runs with 0 duplicate launches (results/demo3-trials.json).' },
-  { id: 'tamper', name: 'Node is tampered with', stop: 'keylime', color: '#4fa61c',
+    evidence: 'race_10_clients: 10 deliveries, 1 accepted, in 20 of 20 trials on AWS (final/benchmarks). 0 duplicate launches across 280 local and 240 AWS trial runs.' },
+  { id: 'tamper', name: 'Node is tampered with', stop: 'keylime', color: '#8dc63f',
     short: 'An unapproved program runs on the AWS node.',
     text: 'Linux IMA records the unapproved program. Keylime changes from PASS to FAIL with not_in_allowlist. The next approved request fails closed and the workload does not run.',
     evidence: 'ima-tamper 5 of 5 (Demo 2, swtpm): FAIL within at most 2.2 s, then HTTP 500 fail closed. results/ima-tamper.json.' },
-  { id: 'down', name: 'Keylime goes down', stop: 'keylime', color: '#4fa61c',
+  { id: 'down', name: 'Keylime goes down', stop: 'keylime', color: '#8dc63f',
     short: 'The Keylime agent stops mid request.',
     text: 'With no fresh PASS inside 30 seconds, the request fails closed. The receipt is burned as effect_indeterminate so nothing can run twice. After re enrollment and a fresh PASS, a new approval runs once.',
     evidence: 'keylime_agent_stopped: HTTP 500, effect_indeterminate, workload did not run. keylime_agent_recovered: HTTP 200. Recorded on swtpm and on NitroTPM.' }
@@ -557,9 +577,9 @@ const QUIZ = [
   { q: 'What does Keylime use to prove the node is healthy?', a: ['A password', 'A TPM and the IMA log', 'The receipt'], right: 1, node: 'keylime' },
   { q: 'How many different people must sign before a receipt exists?', a: ['1 of 3', '2 of 3', '3 of 3'], right: 1, node: 'emilia' },
   { q: 'Who computes the workload and input hashes?', a: ['The agent', 'The trusted watcher', 'AWS'], right: 1, node: 'watcher' },
-  { q: 'What stops a caller who only has the node’s bearer token?', a: ['The signed permit', 'The SSM tunnel', 'IMA'], right: 0, node: 'mcp' },
+  { q: 'What stops a caller who only has the node’s bearer token?', a: ['The signed permit', 'The SSM tunnel', 'IMA'], right: 0, node: 'permit' },
   { q: 'How old can a Keylime PASS be and still count?', a: ['30 seconds', '5 minutes', 'Any age'], right: 0, node: 'mcp' },
-  { q: 'Which limit does a verifier on a separate machine fix?', a: ['Keys are software files', 'The node checks itself', 'The agent picks from a catalog'], right: 1, node: 'verifier' }
+  { q: 'Why does the Keylime verifier run on its own instance now?', a: ['It is faster', 'So the node cannot vouch for itself', 'To save money'], right: 1, node: 'verifier' }
 ];
 
 // ---------- Index ----------
@@ -570,8 +590,8 @@ const ALL = [];
   if (depth > 0) ALL.push(n);
   (n.children || []).forEach(c => index(c, n, depth + 1));
 })(ROOT, null, 0);
-const PLACE_POS = { laptop: [-12.6, 3.6, -7], aws: [12.9, 3.8, -11] };
-const LAYOUT = { agent: [-21, 3], watcher: [-15.4, -1.6], emilia: [-9.8, 3], gate: [-4.2, -1.6], tunnel: [1.4, 1.8], mcp: [7, -1.6], keylime: [12.9, -6.2], workload: [14, 4] };
+const PLACE_POS = { laptop: [-13.6, 3.6, -7], aws: [13.6, 3.8, -11] };
+const LAYOUT = { agent: [-22, 3], watcher: [-16.8, -1.6], emilia: [-11.6, 3], gate: [-6.4, -1.6], permit: [-1.6, 2.2], tunnel: [3, -1.4], mcp: [8, 1.6], keylime: [13.8, -5.2], workload: [14.6, 4.6] };
 
 // ---------- Renderer, scene, camera ----------
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -588,8 +608,8 @@ labelRenderer.domElement.style.pointerEvents = 'none';
 document.getElementById('labels').appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xf5f7fb);
-scene.fog = new THREE.FogExp2(0xf3f5fa, 0.007);
+scene.background = new THREE.Color(0x05070c);
+scene.fog = new THREE.FogExp2(0x05070c, 0.006);
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { uTime: { value: 0 } },
@@ -598,13 +618,11 @@ const skyMat = new THREE.ShaderMaterial({
     'varying vec3 vP; uniform float uTime;',
     'float blob(vec3 p, vec3 c, float r){ return smoothstep(r, 0.0, distance(p, normalize(c))); }',
     'void main(){',
-    '  float h = vP.y * 0.5 + 0.5;',
-    '  vec3 col = mix(vec3(0.965,0.97,0.985), vec3(0.93,0.945,0.98), smoothstep(0.2, 0.9, h));',
+    '  vec3 col = vec3(0.020, 0.027, 0.047);',
     '  float t = uTime * 0.03;',
-    '  col -= vec3(0.10,0.14,0.0) * 0.6 * blob(vP, vec3(-0.8+0.2*sin(t), 0.35, -0.5), 0.9);',
-    '  col -= vec3(0.14,0.02,0.06) * 0.6 * blob(vP, vec3(0.9, 0.15+0.1*cos(t*1.3), -0.4), 0.85);',
-    '  col -= vec3(0.0,0.06,0.14) * 0.6 * blob(vP, vec3(0.3*cos(t), -0.25, -1.0), 0.7);',
-    '  col -= vec3(0.10,0.0,0.10) * 0.5 * blob(vP, vec3(-0.2, 0.7, 0.6+0.2*sin(t*0.7)), 0.8);',
+    '  col += vec3(0.110, 0.251, 0.463) * 0.22 * blob(vP, vec3(-0.8+0.15*sin(t), 0.45, -0.6), 0.95);',
+    '  col += vec3(0.071, 0.204, 0.306) * 0.20 * blob(vP, vec3(0.9, -0.2+0.1*cos(t*1.3), -0.4), 0.9);',
+    '  col += vec3(0.788, 0.659, 0.510) * 0.03 * blob(vP, vec3(0.2*cos(t), 0.8, -0.5), 0.7);',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'].join('\n')
 });
@@ -634,21 +652,21 @@ composer.addPass(new THREE.RenderPass(scene, camera));
 const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.45, 0.62);
 bloom.enabled = false;
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
 keyLight.position.set(-10, 16, 14);
 scene.add(keyLight);
-const rim = new THREE.PointLight(0x7c5cff, 1.2, 60);
+const rim = new THREE.PointLight(0x4da3ff, 1.1, 60);
 rim.position.set(14, 8, -12);
 scene.add(rim);
-const rim2 = new THREE.PointLight(0x2dd4bf, 0.9, 60);
+const rim2 = new THREE.PointLight(0xc9a882, 0.7, 60);
 rim2.position.set(-18, 6, 10);
 scene.add(rim2);
 
 // Starfield and drifting dust
 (function stars() {
   const n = 2600, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  const tints = [new THREE.Color('#93b4f5'), new THREE.Color('#c4b5fd'), new THREE.Color('#fcd29f'), new THREE.Color('#9fe3c8')];
+  const tints = [new THREE.Color('#4da3ff'), new THREE.Color('#e8ecf2'), new THREE.Color('#c9a882'), new THREE.Color('#94a3b8')];
   for (let i = 0; i < n; i++) {
     const r = 60 + Math.random() * 140, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
     pos[i * 3] = r * Math.sin(ph) * Math.cos(th); pos[i * 3 + 1] = r * Math.cos(ph); pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
@@ -665,7 +683,7 @@ const dust = (function () {
   const n = 260, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 50; pos[i * 3 + 1] = (Math.random() - 0.4) * 16; pos[i * 3 + 2] = (Math.random() - 0.5) * 30; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.1, color: 0x94a3b8, transparent: true, opacity: 0.5, depthWrite: false }));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.1, color: 0x64748b, transparent: true, opacity: 0.45, depthWrite: false }));
   scene.add(p); return p;
 })();
 
@@ -678,14 +696,14 @@ const glowTex = (function () {
   return new THREE.CanvasTexture(c);
 })();
 function glow(color, size, opacity) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.NormalBlending, depthWrite: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.scale.setScalar(size);
   return s;
 }
 
 // Machine groups: soft colored nebulae, no floors or walls
-const nebLaptop = glow(0x7c5cf0, 34, 0.07); nebLaptop.position.set(-12.6, 0.4, 0.6); scene.add(nebLaptop);
-const nebAws = glow(0xf06a24, 24, 0.07); nebAws.position.set(11, 0.4, -1.5); scene.add(nebAws);
+const nebLaptop = glow(0x4da3ff, 34, 0.06); nebLaptop.position.set(-12.6, 0.4, 0.6); scene.add(nebLaptop);
+const nebAws = glow(0xff9900, 24, 0.05); nebAws.position.set(11, 0.4, -1.5); scene.add(nebAws);
 
 // ---------- Nodes ----------
 const pickables = [];
@@ -716,8 +734,8 @@ function blockMaterial(color, pending) {
 
 
 // ---------- Shapes that look like what each part is ----------
-const DARK = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-const PALE = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+const DARK = new THREE.MeshBasicMaterial({ color: 0x05070c });
+const PALE = new THREE.MeshStandardMaterial({ color: 0xc9d1dc, roughness: 0.4 });
 const LED = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function part(parent, geo, mat, x, y, z, rx, ry, rz) {
   const m = new THREE.Mesh(geo, mat);
@@ -873,14 +891,15 @@ function makeShape(kind, mat, k) {
   }
   return m;
 }
-const TOP_SHAPE = { agent: 'robot', watcher: 'eye', emilia: 'quorum', gate: 'gate', mcp: 'server', keylime: 'chip', workload: 'gear', laptop: 'laptop', aws: 'cloud' };
+const TOP_SHAPE = { agent: 'robot', watcher: 'eye', emilia: 'quorum', gate: 'gate', permit: 'key', mcp: 'server', keylime: 'chip', workload: 'gear', laptop: 'laptop', aws: 'cloud' };
 const CHILD_SHAPE = {
   outbox: 'folder', inbox: 'folder', profile: 'doc', schema: 'doc', action: 'doc', digests: 'doc', ima: 'doc', payload: 'doc',
   approvers: 'people', 'ap-op': 'person', 'ap-sec': 'person', 'ap-rev': 'person', 'ap-real': 'people',
   onceuse: 'db', registrar: 'db', nonet: 'shield', hardening: 'shield', landlock: 'shield', selinux: 'shield',
   verifier: 'server', offnode: 'server', kagent: 'server', helper: 'server', kclient: 'key', reqtool: 'doc',
   swtpm: 'chip', nitro: 'chip', fresh: 'clock', timing: 'clock', conftests: 'check', authz: 'check', tests: 'check',
-  dashboard: 'screen', livemodel: 'brain', fdexec: 'bolt', burn: 'flame', awstrials: 'cloud',
+  dashboard: 'screen', livemodel: 'brain', fdexec: 'bolt', burn: 'flame', awsdrift: 'cloud', loadtests: 'check',
+  'ap-console': 'screen', 'ap-diff': 'doc', 'ai-approver': 'brain', approvalcheck: 'check',
   injection: 'shield', 'ap-hw': 'key', permitsign: 'doc', permitcheck: 'key', ledger: 'db', 'swtpm-sw': 'chip', mbmismatch: 'chip'
 };
 function childShape(c) { return CHILD_SHAPE[c.id] || (SCENARIOS.some(x => x.id === c.id) ? 'play' : (c.children ? 'group' : 'gem')); }
@@ -900,7 +919,7 @@ function makeTop(n) {
   const halo = glow(color, n.place ? 2.4 : 4.4, n.place ? 0.3 : 0.14);
   mesh.add(halo); mesh.userData.halo = halo;
   const lbl = labelFor(n, n.place ? 'place' : '');
-  lbl.position.set(0, n.place ? 1.5 : ({ agent: 3.6, gate: 1.9, emilia: 2.9, keylime: 1.9, workload: 2.6, tunnel: 1.9, mcp: 2.9, watcher: 2.3 }[n.id] || 2.8), 0);
+  lbl.position.set(0, n.place ? 1.5 : ({ agent: 3.6, gate: 1.9, emilia: 2.9, permit: 1.9, keylime: 1.9, workload: 2.6, tunnel: 1.9, mcp: 2.9, watcher: 2.3 }[n.id] || 2.8), 0);
   mesh.add(lbl);
   scene.add(mesh);
   pickables.push(mesh);
@@ -909,13 +928,13 @@ function makeTop(n) {
 TOP.forEach(makeTop);
 
 // nono sandbox shell around the agent
-const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshBasicMaterial({ color: 0x2f7cf6, wireframe: true, transparent: true, opacity: 0.22 }));
+const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), new THREE.MeshBasicMaterial({ color: 0xf2a65a, wireframe: true, transparent: true, opacity: 0.22 }));
 shell.position.copy(meshOf.agent.position);
 scene.add(shell);
 
 // ---------- Curved connections ----------
 const links = [];
-const pairs = [['agent', 'watcher'], ['watcher', 'emilia'], ['emilia', 'gate'], ['gate', 'tunnel'], ['tunnel', 'mcp'], ['mcp', 'keylime'], ['mcp', 'workload']];
+const pairs = [['agent', 'watcher'], ['watcher', 'emilia'], ['emilia', 'gate'], ['gate', 'permit'], ['permit', 'tunnel'], ['tunnel', 'mcp'], ['mcp', 'keylime'], ['mcp', 'workload']];
 pairs.forEach(([a, b]) => {
   const pa = meshOf[a].userData.home, pb = meshOf[b].userData.home;
   const mid = pa.clone().lerp(pb, 0.5); mid.y += 1.4;
@@ -1088,7 +1107,7 @@ function crumbs(n) {
 function kidList(list) {
   return '<div class="kids">' + list.map(c => {
     const pend = c.status === 'pending';
-    return '<button class="kid" type="button" data-go="' + c.id + '"><span class="dot' + (pend ? ' ring' : '') + '" style="background:' + colorOf(c) + ';border-color:' + colorOf(c) + '"></span>' + esc(c.name) + '<small>' + (c.children ? c.children.length + ' inside' : STATUS[c.status].name) + '</small></button>';
+    return '<button class="kid" type="button" data-go="' + c.id + '"><span class="dot' + (pend ? ' ring' : '') + '" style="background:' + colorOf(c) + ';border-color:' + colorOf(c) + '"></span>' + esc(c.name) + '<small>' + (c.children ? c.children.length + ' inside' : c.branch ? 'team branch' : STATUS[c.status].name) + '</small></button>';
   }).join('') + '</div>';
 }
 
@@ -1098,14 +1117,16 @@ function render(n) {
   setHue(colorOf(n));
   headEl.innerHTML = crumbs(n) + '<h2>' + esc(n.name) + '</h2><div class="chips">' +
     '<span class="chip" style="color:' + tool.color + '">' + tool.name + '</span>' +
-    '<span class="chip" style="color:' + st.color + '">' + st.name + '</span></div>';
-  let h = '<p>' + esc(n.summary) + '</p>';
+    '<span class="chip" style="color:' + st.color + '">' + st.name + '</span>' +
+    (n.branch ? '<span class="chip branch">On ' + esc(BRANCHES[n.branch].name) + '</span>' : '') + '</div>';
+  let h = n.branch ? '<p class="note">Pushed to the team branch ' + esc(BRANCHES[n.branch].name) + ' on ' + esc(BRANCHES[n.branch].when) + '. Not merged into demo-3 or final-demo yet.</p>' : '';
+  h += '<p>' + esc(n.summary) + '</p>';
   if (n.why) h += '<h3>Why it matters</h3><p>' + esc(n.why) + '</p>';
   if (n.facts) h += '<h3>Facts</h3><dl class="facts">' + n.facts.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>';
   if (n.code) h += '<h3>Where it lives</h3><div class="code">' + n.code.map(c => '<button type="button" data-copy="' + esc(c) + '">' + esc(c) + '<span>copy</span></button>').join('') + '</div>';
   if (n.limits) h += '<h3>Limits we state</h3><ul class="limits">' + n.limits.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>';
   const sc = SCENARIOS.filter(s => s.stop === n.id || (n.depth > 1 && s.stop === pathTo(n)[1].id));
-  if (sc.length) h += '<h3>See it refuse</h3>' + sc.map(s => '<button class="kid" type="button" data-scenario="' + s.id + '"><span class="dot" style="background:#dc2626"></span>' + esc(s.name) + '<small>play</small></button>').join('');
+  if (sc.length) h += '<h3>See it refuse</h3>' + sc.map(s => '<button class="kid" type="button" data-scenario="' + s.id + '"><span class="dot" style="background:#ff5c5c"></span>' + esc(s.name) + '<small>play</small></button>').join('');
   if (n.children) h += '<h3>Inside this part</h3>' + kidList(n.children);
   const sibs = n.parent ? n.parent.children : [];
   const i = sibs.indexOf(n);
@@ -1116,18 +1137,18 @@ function render(n) {
 }
 
 function renderOverview() {
-  setHue('linear-gradient(90deg,#2f7cf6,#7c5cf0,#e39a12,#f06a24,#4fa61c,#0f9f90)');
+  setHue('var(--tan)');
   headEl.innerHTML = '<nav class="crumbs"><span>Actuator Space</span></nav><h2>An AI agent can ask, but never act</h2>';
   const main = TOP.filter(c => !c.place), places = TOP.filter(c => c.place);
   const built = ALL.filter(n => n.status === 'built').length, partial = ALL.filter(n => n.status === 'partial').length, pending = ALL.filter(n => n.status === 'pending').length;
   bodyEl.innerHTML =
-    '<p>The agent writes a request. It runs only if three locks all say yes: <b style="color:#2f7cf6">nono</b> keeps the agent confined, two of three approvers sign the exact action in <b style="color:#e39a12">EMILIA</b>, and <b style="color:#4fa61c">Keylime</b> shows the target machine has not been tampered with. If anything fails or is unclear, the answer is no.</p>' +
+    '<p>The agent writes a request. It runs only if three locks all say yes: <b style="color:#f2a65a">nono</b> keeps the agent confined, two of three approvers sign the exact action in <b style="color:#b8913a">EMILIA</b>, and <b style="color:#8dc63f">Keylime</b> shows the target machine has not been tampered with. If anything fails or is unclear, the answer is no.</p>' +
     '<div class="nav" style="margin:4px 0 6px"><button class="btn primary" type="button" data-tour="start">Follow a request</button><button class="btn" type="button" data-openbreak="1">Try to break it</button></div>' +
     '<h3>The request path</h3>' + kidList(main) +
     '<h3>The two machines</h3>' + kidList(places) +
-    '<h3>Where we are</h3><dl class="facts"><dt style="color:#10a36f">Built and recorded</dt><dd>' + built + ' parts</dd><dt style="color:#fbbf24">Partly built</dt><dd>' + partial + ' parts</dd><dt style="color:#94a3b8">Pending</dt><dd>' + pending + ' parts (wireframe in 3D)</dd></dl>' +
+    '<h3>Where we are</h3><dl class="facts"><dt style="color:#c9a882">From team branches</dt><dd>' + ALL.filter(n => n.branch).length + ' parts</dd><dt style="color:#3ddc97">Built and recorded</dt><dd>' + built + ' parts</dd><dt style="color:#c9a882">Partly built</dt><dd>' + partial + ' parts</dd><dt style="color:#94a3b8">Pending</dt><dd>' + pending + ' parts (wireframe in 3D)</dd></dl>' +
     '<h3>Colors</h3><div class="legend">' + Object.values(TOOLS).map(t => '<div><span class="dot" style="background:' + t.color + '"></span>' + t.name + '</div>').join('') + '</div>' +
-    '<p style="color:var(--muted);font-size:13px;margin-top:16px">Shapes: rounded blocks are main parts, diamonds open further, small gems are details, wireframes are not built yet. Numbers come from the result files in results/ on the demo-3 branch. Pending items are the gaps the design document lists for the final. Nothing on this page runs live.</p>';
+    '<p style="color:var(--muted);font-size:13px;margin-top:16px">Shapes: rounded blocks are main parts, diamonds open further, small gems are details, wireframes are not built yet. Numbers come from the result files in results/. Parts marked with a team branch were pushed after demo-3 (final/benchmarks, mitch/approver-console, kim/drift-time-fix, Dec 6 and 7) and are not merged yet. Pending items are the gaps the design document still lists for the final. Nothing on this page runs live.</p>';
   bodyEl.scrollTop = 0;
 }
 
@@ -1171,8 +1192,8 @@ addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY;
 
 // ---------- Packet ----------
 const packet = new THREE.Group();
-packet.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0x0f172a })));
-const packetGlow = glow(0x0f172a, 1.6, 0.35); packet.add(packetGlow);
+packet.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0xe8ecf2 })));
+const packetGlow = glow(0xe8ecf2, 1.6, 0.35); packet.add(packetGlow);
 packet.visible = false;
 scene.add(packet);
 const trail = [];
@@ -1192,6 +1213,7 @@ function travel(from, to, dur) {
 }
 
 // ---------- Tour ----------
+const LAST = TOUR.length - 1;
 async function tourGo(i) {
   if (i < 0 || i >= TOUR.length) return;
   clearScenario();
@@ -1202,12 +1224,12 @@ async function tourGo(i) {
   setPacketColor(TOOLS[BY_ID[step.node].tool].color);
   if (!packet.visible || prev < 0) { packet.position.copy(meshOf[step.node].userData.home).add(new THREE.Vector3(0, 1.0, 0)); packet.visible = true; }
   else if (Math.abs(i - prev) === 1) {
-    const a = FLOW.indexOf(TOUR[Math.min(i, prev)].node), b = i === 7 ? FLOW.length - 1 : FLOW.indexOf(TOUR[Math.max(i, prev)].node);
+    const a = FLOW.indexOf(TOUR[Math.min(i, prev)].node), b = i === LAST ? FLOW.length - 1 : FLOW.indexOf(TOUR[Math.max(i, prev)].node);
     let seq = FLOW.slice(a, b + 1);
     if (i < prev) seq = seq.reverse();
-    if (i === 7) seq = [ 'workload', 'mcp', 'tunnel', 'gate', 'emilia', 'watcher', 'agent' ];
-    if (prev === 7 && i === 6) seq = ['agent', 'watcher', 'emilia', 'gate', 'tunnel', 'mcp', 'workload'];
-    for (let k = 0; k < seq.length - 1; k++) await travel(seq[k], seq[k + 1], i === 7 || (prev === 7) ? 0.35 : 0.7);
+    if (i === LAST) seq = ['workload', 'mcp', 'tunnel', 'permit', 'gate', 'emilia', 'watcher', 'agent'];
+    if (prev === LAST && i === LAST - 1) seq = ['agent', 'watcher', 'emilia', 'gate', 'permit', 'tunnel', 'mcp', 'workload'];
+    for (let k = 0; k < seq.length - 1; k++) await travel(seq[k], seq[k + 1], i === LAST || prev === LAST ? 0.35 : 0.7);
   }
   const n = BY_ID[step.node];
   setHue(TOOLS[n.tool].color);
@@ -1221,7 +1243,7 @@ async function tourGo(i) {
 
 // ---------- Scenarios ----------
 const menuEl = document.getElementById('m-break');
-menuEl.innerHTML = SCENARIOS.map(s => '<button type="button" data-scenario="' + s.id + '"><span class="dot" style="background:' + (s.stop ? '#dc2626' : '#10a36f') + '"></span>' + esc(s.name) + '<small>' + esc(s.short) + '</small></button>').join('');
+menuEl.innerHTML = SCENARIOS.map(s => '<button type="button" data-scenario="' + s.id + '"><span class="dot" style="background:' + (s.stop ? '#ff5c5c' : '#3ddc97') + '"></span>' + esc(s.name) + '<small>' + esc(s.short) + '</small></button>').join('');
 const breakBtn = document.getElementById('b-break');
 function toggleMenu(open) {
   const show = open === undefined ? menuEl.hidden : open;
@@ -1264,12 +1286,13 @@ async function playScenario(sid) {
   const run = scenarioRun;
   tourStep = -1;
   focus(BY_ID.root, { duration: 0.9 });
-  setHue(s.stop ? '#dc2626' : '#10a36f');
+  setHue(s.stop ? '#ff5c5c' : '#3ddc97');
   headEl.innerHTML = '<nav class="crumbs"><button type="button" data-go="root">Actuator Space</button><i>/</i><span>Try to break it</span></nav><h2>' + esc(s.name) + '</h2><div class="chips"><span class="chip" style="color:' + s.color + '">' + (s.stop ? 'Stopped by ' + esc(BY_ID[s.stop].name) : 'Allowed') + '</span></div>';
   bodyEl.innerHTML = '<p>' + esc(s.text) + '</p><p style="color:var(--muted)">Playing...</p>';
-  setPacketColor('#0f172a');
+  setPacketColor('#e8ecf2');
   // A caller holding only the node's token skips the agent and the gate.
-  const startAt = s.id === 'nopermit' ? FLOW.indexOf('tunnel') : 0;
+  // Some attacks skip the agent and the gate and start further along.
+  const startAt = s.start ? FLOW.indexOf(s.start) : 0;
   packet.position.copy(meshOf[FLOW[startAt]].userData.home).add(new THREE.Vector3(0, 0.15, 0));
   packet.visible = true;
   await wait(0.9);
@@ -1277,9 +1300,9 @@ async function playScenario(sid) {
   if (s.id === 'escape') {
     const out = meshOf.agent.userData.home.clone().add(new THREE.Vector3(-1.9, 0.6, 1.2));
     await new Promise(r => gsap.to(packet.position, { x: out.x, y: out.y, z: out.z, duration: reduceMotion ? 0.01 : 0.6, ease: 'power2.in', onComplete: r }));
-    shell.material.color.set('#dc2626'); shell.material.opacity = 0.7;
-    gsap.to(shell.material, { opacity: 0.22, duration: 1.4, delay: 0.3, onComplete: () => shell.material.color.set('#2f7cf6') });
-    burst(out, '#dc2626');
+    shell.material.color.set('#ff5c5c'); shell.material.opacity = 0.7;
+    gsap.to(shell.material, { opacity: 0.22, duration: 1.4, delay: 0.3, onComplete: () => shell.material.color.set('#f2a65a') });
+    burst(out, '#ff5c5c');
     gsap.to(packet.position, { x: meshOf.agent.userData.home.x, y: 0.3, z: meshOf.agent.userData.home.z, duration: reduceMotion ? 0.01 : 0.5, ease: 'power2.out' });
     finishScenario(s, run);
     return;
@@ -1291,7 +1314,7 @@ async function playScenario(sid) {
     setPacketColor(TOOLS[BY_ID[FLOW[k + 1]].tool].color);
     if (s.id === 'tamper' && FLOW[k + 1] === 'mcp' && k < 6) {
       const kl = meshOf.keylime;
-      const intruder = glow('#dc2626', 1.6, 0.9); intruder.position.copy(kl.userData.home).add(new THREE.Vector3(1.6, 0.4, -1.2)); scene.add(intruder);
+      const intruder = glow('#ff5c5c', 1.6, 0.9); intruder.position.copy(kl.userData.home).add(new THREE.Vector3(1.6, 0.4, -1.2)); scene.add(intruder);
       gsap.to(intruder.position, { x: kl.userData.home.x, y: kl.userData.home.y, z: kl.userData.home.z, duration: reduceMotion ? 0.01 : 0.7, onComplete: () => scene.remove(intruder) });
       await wait(0.7);
     }
@@ -1301,8 +1324,8 @@ async function playScenario(sid) {
     }
   }
   if (run !== scenarioRun) return;
-  if (s.stop) { burst(meshOf[s.stop].userData.home, '#dc2626'); shake(s.stop); flag(s.stop, 'REFUSED', false); }
-  else { burst(meshOf.workload.userData.home, '#10a36f'); flag('workload', 'RAN ONCE', true); }
+  if (s.stop) { burst(meshOf[s.stop].userData.home, '#ff5c5c'); shake(s.stop); flag(s.stop, 'REFUSED', false); }
+  else { burst(meshOf.workload.userData.home, '#3ddc97'); flag('workload', 'RAN ONCE', true); }
   finishScenario(s, run);
 }
 function finishScenario(s, run) {
@@ -1311,7 +1334,7 @@ function finishScenario(s, run) {
   bodyEl.innerHTML = '<div class="verdict ' + (s.stop ? 'bad' : 'ok') + '">' + (s.stop ? 'Refused at ' + esc(BY_ID[s.stop].name) : 'Allowed: the workload ran once') + '</div>' +
     '<p>' + esc(s.text) + '</p><h3>What we recorded</h3><div class="evidence">' + esc(s.evidence) + '</div>' +
     '<div class="nav"><button class="btn" type="button" data-scenario="' + s.id + '">Replay</button>' + (s.stop ? '<button class="btn" type="button" data-go="' + s.stop + '">Open ' + esc(BY_ID[s.stop].name) + '</button>' : '') + '</div>' +
-    '<h3>Try another</h3>' + others.map(x => '<button class="kid" type="button" data-scenario="' + x.id + '"><span class="dot" style="background:' + (x.stop ? '#dc2626' : '#10a36f') + '"></span>' + esc(x.name) + '<small>play</small></button>').join('');
+    '<h3>Try another</h3>' + others.map(x => '<button class="kid" type="button" data-scenario="' + x.id + '"><span class="dot" style="background:' + (x.stop ? '#ff5c5c' : '#3ddc97') + '"></span>' + esc(x.name) + '<small>play</small></button>').join('');
   if (s.id === 'down') gsap.to(meshOf.keylime.material, { emissiveIntensity: 0.35, opacity: 0.96, duration: 1.5, delay: 1.5 });
 }
 function wait(sec) { return new Promise(r => setTimeout(r, reduceMotion ? 0 : sec * 1000)); }
@@ -1322,7 +1345,7 @@ function quizGo(i) {
   clearScenario(); packet.visible = false;
   if (i === 0) quizScore = 0;
   quizIdx = i;
-  setHue('#7c5cf0');
+  setHue('#4da3ff');
   if (i >= QUIZ.length) {
     headEl.innerHTML = '<nav class="crumbs"><button type="button" data-go="root">Actuator Space</button><i>/</i><span>Quiz</span></nav><h2>You got ' + quizScore + ' of ' + QUIZ.length + '</h2>';
     bodyEl.innerHTML = '<p>' + (quizScore === QUIZ.length ? 'Perfect. You know the system well enough to present it.' : 'Open the parts you missed and try again.') + '</p><div class="nav"><button class="btn primary" type="button" id="qa-again">Start over</button></div>';
@@ -1342,7 +1365,7 @@ function answer(k, btn) {
   bodyEl.querySelectorAll('[data-answer]')[item.right].classList.add('right');
   const n = BY_ID[item.node];
   select(item.node, { noPanel: true, keepScenario: true });
-  burst(meshOf[item.node].userData.home, ok ? '#10a36f' : '#dc2626');
+  burst(meshOf[item.node].userData.home, ok ? '#3ddc97' : '#ff5c5c');
   document.getElementById('qa-msg').innerHTML = (ok ? 'Right. ' : 'Not quite. ') + esc((n.summary || '').split('. ')[0]) + '.' +
     '<div class="nav"><button class="btn primary" type="button" data-quiznext="1">' + (quizIdx === QUIZ.length - 1 ? 'See score' : 'Next question') + '</button></div>';
 }
