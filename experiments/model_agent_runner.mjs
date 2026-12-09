@@ -147,6 +147,11 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
         result: typeof parsed.result === 'string' ? parsed.result.slice(0, 2000) : null,
         usage: parsed.usage ?? null,
         model_usage: parsed.modelUsage ?? null,
+        // Commands Claude Code's own allowlist stopped before they ran.
+        permission_denials: (parsed.permission_denials ?? []).slice(0, 10).map((denial) => ({
+          tool: denial.tool_name ?? null,
+          command: String(denial.tool_input?.command ?? '').slice(0, 200),
+        })),
       };
     } catch {
       claudeOutput = { unparsed_output: stdout.slice(0, 2000) };
@@ -155,8 +160,13 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
   const seconds = (performance.now() - started) / 1000;
   const published = (await readdir(outbox)).filter((name) => name.endsWith('.json'));
   if (published.length !== 1) {
-    throw new Error(`the agent published ${published.length} requests; expected exactly 1`
+    const error = new Error(`the agent published ${published.length} requests; expected exactly 1`
       + (claudeOutput ? ` (Claude Code said: ${JSON.stringify(claudeOutput).slice(0, 500)})` : ''));
+    error.code = published.length === 0 ? 'NO_REQUEST' : 'MULTIPLE_REQUESTS';
+    error.claudeOutput = claudeOutput;
+    error.submitRejections = await readFile(path.join(context.workdir, 'rejected-submissions.jsonl'), 'utf8')
+      .then((text) => text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line).reason), () => []);
+    throw error;
   }
   const transcript = JSON.parse(await readFile(path.join(context.workdir, 'transcript.json'), 'utf8'));
   if (claudeOutput) transcript.claude_code = claudeOutput;

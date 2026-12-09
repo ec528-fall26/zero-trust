@@ -293,6 +293,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except (AgentError, OSError, KeyError, ValueError) as error:
         print(f"model-agent: {error}", file=sys.stderr)
+        if args.submit:
+            # Leave a note of the refused attempt in the agent's own work folder,
+            # so the report can tell "refused by this tool" from "never tried".
+            # It is written from inside the sandbox: a label, not evidence.
+            try:
+                with open("rejected-submissions.jsonl", "a", encoding="utf-8") as notes:
+                    notes.write(json.dumps({"reason": str(error)[:300]}) + "\n")
+            except OSError:
+                pass
         return 1
 
 
