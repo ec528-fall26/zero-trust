@@ -1,0 +1,21 @@
+{
+  "title": "Pipeline with a simulated slow Keylime check",
+  "question": "What might happen if each Keylime check takes 1.2 s and only 8 can run at once, as we saw or configured on AWS?",
+  "type": "load",
+  "system": "pipeline",
+  "levels": [
+    1,
+    5,
+    8,
+    10,
+    20
+  ],
+  "batches": 5,
+  "minimumRequests": 50,
+  "timeLimitSeconds": 20,
+  "requiredSuccessPercent": 95,
+  "simulatedKeylime": {
+    "checkMilliseconds": 1200,
+    "maximumChecksAtOnce": 8
+  }
+}

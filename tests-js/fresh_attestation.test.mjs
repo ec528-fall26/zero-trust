@@ -34,6 +34,7 @@ async function fixture({ statuses, ...options }) {
   });
   const nodeHandler = createAttestAndDeploy({
     permitVerifier: permits.verifier,
+    approvalVerifier: permits.approvalVerifier,
     launchLedger: new LaunchLedger(path.join(root, 'launch-ledger')),
     statusCommand: '/fixed/status',
     artifactPath,
@@ -79,7 +80,7 @@ async function fixture({ statuses, ...options }) {
     occurrence_id: crypto.randomUUID(),
     policy_version: 'demo-2.1',
   };
-  const handler = (requested) => nodeHandler(requested, permits.sign(requested));
+  const handler = (requested) => nodeHandler(requested, ...permits.approved(requested));
   return { handler, action, state, cleanup: () => rm(root, { recursive: true, force: true }) };
 }
 

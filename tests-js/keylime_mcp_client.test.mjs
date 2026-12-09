@@ -178,12 +178,34 @@ test('Keylime MCP handler closes its client and returns validated structured out
       close: async () => { closed = true; },
     }),
   });
-  const result = await handler(action, { receiptId: 'receipt-1' });
+  const receipt = permits.approvers.receipt(action, { receiptId: 'receipt-1' });
+  const result = await handler(action, { receiptId: 'receipt-1', receipt });
   assert.equal(result.attestation.verdict, 'trusted');
   assert.equal(closed, true);
-  const { permit, ...sentAction } = sent;
+  const { permit, receipt: sentReceipt, ...sentAction } = sent;
   assert.deepEqual(sentAction, action);
-  assert.equal(permits.verifier.verify(permit, { tool: 'attest_and_deploy', action }).target, action.target);
+  const verified = permits.verifier.verify(permit, { tool: 'attest_and_deploy', action });
+  assert.equal(verified.target, action.target);
+  // The receipt goes to the node unchanged, so the node can check it itself.
+  assert.deepEqual(sentReceipt, receipt);
+  assert.equal(permits.approvalVerifier.verify(sentReceipt, { action, receiptSha256: verified.receipt_sha256 })
+    .approvers.length, 2);
+});
+
+test('the Keylime MCP client sends nothing without the approvers\' receipt', async () => {
+  let calls = 0;
+  const permits = createPermitFixture({ target: action.target, agentId: 'agent-test' });
+  const handler = createKeylimeMcpHandler({
+    endpoint: 'https://keylime.example.test/mcp',
+    token: 'a'.repeat(64),
+    permitSigner: permits.signer,
+    clientFactory: async () => ({
+      callTool: async () => { calls += 1; return { structuredContent: acceptedResult() }; },
+      close: async () => {},
+    }),
+  });
+  await assert.rejects(handler(action, { receiptId: 'receipt-1' }), /failed closed/);
+  assert.equal(calls, 0);
 });
 
 test('the Keylime MCP client cannot be built without a permit signer', () => {
@@ -233,5 +255,7 @@ test('Keylime MCP transport failure is converted to a fail-closed decision', asy
       close: async () => {},
     }),
   });
-  await assert.rejects(handler(action, { receiptId: 'receipt-1' }), /failed closed/);
+  await assert.rejects(handler(action, {
+    receiptId: 'receipt-1', receipt: permits.approvers.receipt(action, { receiptId: 'receipt-1' }),
+  }), /failed closed/);
 });

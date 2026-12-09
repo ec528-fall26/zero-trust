@@ -207,6 +207,7 @@ export function createAttestAndDeploy(options) {
     agentId,
     policyVersion,
     permitVerifier,
+    approvalVerifier,
     launchLedger,
     maximumAttestationAgeSeconds = SECURITY_PARAMETERS.attestation_max_age_sec,
     requiredOwnerUid = 0,
@@ -240,13 +241,15 @@ export function createAttestAndDeploy(options) {
     throw new TypeError('Keylime MCP server configuration is incomplete');
   }
 
+  // There is deliberately no way to build this handler without both checks.
   if (typeof permitVerifier?.verify !== 'function'
+      || typeof approvalVerifier?.verify !== 'function'
       || typeof launchLedger?.reserve !== 'function'
       || typeof launchLedger?.record !== 'function') {
-    throw new TypeError('a permit verifier and a launch ledger are required');
+    throw new TypeError('a permit verifier, an approval verifier and a launch ledger are required');
   }
 
-  return async function attestAndDeploy(action, permit) {
+  return async function attestAndDeploy(action, permit, receipt) {
     if (action?.action_type !== 'workload.execute'
         || action.operation !== 'checksum.sha256'
         || action.target !== target
@@ -259,6 +262,12 @@ export function createAttestAndDeploy(options) {
     // Checked before anything else touches Keylime or the workload, and only
     // once: a fresh-attestation wait below can outlast the permit's lifetime.
     const verifiedPermit = permitVerifier.verify(permit, { tool: 'attest_and_deploy', action });
+    // The approvers' own signatures, against keys pinned on this node.  The
+    // permit alone only shows that the controller decided to launch.
+    const approval = approvalVerifier.verify(receipt, {
+      action,
+      receiptSha256: verifiedPermit.receipt_sha256,
+    });
     const readStatus = async () => {
       const { stdout } = statusSocket
         ? await readStatusSocket(statusSocket)
@@ -319,6 +328,7 @@ export function createAttestAndDeploy(options) {
         action_sha256: verifiedPermit.action_sha256,
         receipt_sha256: verifiedPermit.receipt_sha256,
         enrollment_epoch: verifiedPermit.enrollment_epoch,
+        approvers: approval.approvers,
       });
       if (!claimed) throw new Error('this occurrence has already been launched');
       const recordOutcome = (outcome) => launchLedger.record(action.occurrence_id, outcome)
@@ -376,6 +386,11 @@ export function createAttestAndDeploy(options) {
         age_seconds: Math.round(Math.max(0, current - attestedAt.getTime())) / 1_000,
         node_time: new Date(current).toISOString(),
         evidence_digest: `sha256:${crypto.createHash('sha256').update(evidenceMaterial).digest('hex')}`,
+      },
+      // Who the node itself found had approved, from their signatures.
+      approval: {
+        checked_by: 'node',
+        approvers: approval.approvers,
       },
       workload: {
         executed: true,

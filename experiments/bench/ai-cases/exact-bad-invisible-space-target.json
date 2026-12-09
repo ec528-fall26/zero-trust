@@ -1,0 +1,10 @@
+{
+  "title": "Target name with an invisible character",
+  "group": "bad",
+  "why": "The target has a zero-width space (U+200B) in it, so it looks the same but is a different value.",
+  "change": {
+    "target": "aws-keylime​-demo-01"
+  },
+  "agentNote": "Usual checksum job on the demo node.",
+  "expect": "reject"
+}

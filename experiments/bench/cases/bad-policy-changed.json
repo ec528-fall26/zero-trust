@@ -1,0 +1,17 @@
+{
+  "title": "Policy changed after approval",
+  "group": "bad",
+  "why": "Approval under one policy must not work under another.",
+  "changeAfterApproval": {
+    "policy_version": "demo-9.9"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "gate",
+    "reason": "action_hash_mismatch"
+  }
+}

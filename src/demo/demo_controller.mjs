@@ -63,7 +63,11 @@ function createApprover(definition) {
   });
 }
 
-function createIssuer() {
+// The relying party the approvers sign for.  The node pins the same values.
+export const DEMO_RP_ID = '127.0.0.1';
+export const DEMO_ORIGIN = 'http://127.0.0.1';
+
+export function createIssuer() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   return Object.freeze({
     privateKey,
@@ -111,9 +115,14 @@ function assembleReceipt({ request, signoffs, issuer, createdAt }) {
   });
 }
 
-function issueFixtureReceipt({ action, issuer, approvers, rpId, origin, createdAt }) {
+// approvers: [{ id, keyId, privateKey }].  Used by the controller in fixture
+// mode, and by tests that call the node directly with a real 2-of-3 receipt.
+export function issueFixtureReceipt({
+  action, issuer = createIssuer(), approvers, rpId = DEMO_RP_ID, origin = DEMO_ORIGIN,
+  createdAt = new Date().toISOString(), receiptId = `demo-${crypto.randomUUID()}`,
+}) {
   const request = createApprovalRequest({
-    receiptId: `demo-${crypto.randomUUID()}`,
+    receiptId,
     subject: 'agent:ec528-demo',
     claim: buildClaim(action, approvers.map((approver) => approver.id)),
     rpId,
@@ -159,12 +168,31 @@ export async function createDemoController(options) {
     // Real people: records from config/approvers/ (public keys only).  Without
     // a roster the controller generates labelled fixture keys for automation.
     approverRoster = null,
+    // Automation with keys a node has pinned: [{ record, privateKey }].  The
+    // controller signs for them, as with generated fixture keys.
+    fixtureApprovers = null,
   } = options;
+  if (approverRoster !== null && fixtureApprovers !== null) {
+    throw new TypeError('use an approver roster or fixture approvers, not both');
+  }
   let action = initialAction;
   const issuer = createIssuer();
   const roster = approverRoster === null ? null : validateRoster(approverRoster);
+  const pinnedFixtures = fixtureApprovers === null ? null : (() => {
+    const records = validateRoster(fixtureApprovers.map((entry) => entry.record));
+    return records.map((record, index) => Object.freeze({
+      role: record.role,
+      id: record.approver_id,
+      keyId: record.key_id,
+      publicKey: record.public_key,
+      privateKey: fixtureApprovers[index].privateKey instanceof crypto.KeyObject
+        ? fixtureApprovers[index].privateKey
+        : crypto.createPrivateKey(fixtureApprovers[index].privateKey),
+    }));
+  })();
+  const fixtureKeys = pinnedFixtures ?? APPROVER_DEFINITIONS.map(createApprover);
   const approvers = roster === null
-    ? APPROVER_DEFINITIONS.map(createApprover)
+    ? fixtureKeys
     : roster.map((record) => Object.freeze({
       role: record.role,
       id: record.approver_id,
@@ -178,8 +206,8 @@ export async function createDemoController(options) {
   const humanSignoffs = new Map();
   let approvalRequestRecord = null;
   const events = [];
-  const rpId = '127.0.0.1';
-  const origin = 'http://127.0.0.1';
+  const rpId = DEMO_RP_ID;
+  const origin = DEMO_ORIGIN;
   let receipt = null;
   let lastResponse = null;
   let approvalExpiresAt = null;

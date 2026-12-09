@@ -1,0 +1,6 @@
+# Keep Linux line endings on every computer.  Windows line endings break shell
+# scripts and make unchanged files look changed inside Docker.
+* text=auto eol=lf
+*.pdf binary
+*.mp4 binary
+*.png binary

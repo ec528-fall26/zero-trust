@@ -187,9 +187,13 @@ export function createKeylimeMcpHandler(options) {
         action,
         receiptId: extra?.receiptId,
       });
+      // The node refuses without the receipt; there is nothing to send without one.
+      if (extra?.receipt === null || typeof extra?.receipt !== 'object') {
+        throw new TypeError('the approvers\' receipt is required');
+      }
       const requestedAt = Date.now();
       const result = await client.callTool(
-        { name: toolName, arguments: { ...action, permit } },
+        { name: toolName, arguments: { ...action, permit, receipt: extra.receipt } },
         { timeout: timeoutMilliseconds, maxTotalTimeout: timeoutMilliseconds },
       );
       const receivedAt = Date.now();

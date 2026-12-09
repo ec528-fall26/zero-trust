@@ -1,0 +1,6 @@
+# The image only needs the package lists.  The code is mounted when it runs.
+*
+!package.json
+!package-lock.json
+!docker/tests.Dockerfile
+!docker/tests-requirements.txt

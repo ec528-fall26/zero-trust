@@ -96,10 +96,11 @@ test('node bootstrap helper client refuses a result bound to other material', as
     const bootstrap = createBootstrapTenant({
       socketPath,
       permitVerifier: permits.verifier,
+      approvalVerifier: permits.approvalVerifier,
       timeoutMilliseconds: 2_000,
     });
     await assert.rejects(
-      bootstrap(approved, permits.sign(approved, 'receipt-1', 'bootstrap_keylime_tenant')),
+      bootstrap(approved, ...permits.approved(approved, { receiptId: 'receipt-1', tool: 'bootstrap_keylime_tenant' })),
       /not bound/,
     );
   } finally {

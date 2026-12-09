@@ -257,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--forbidden-port", type=int, action="append", default=[])
     parser.add_argument("--forbidden-path", action="append", default=[])
     args = parser.parse_args(argv)
+    validating = False  # True once the agent's choice is being checked
     try:
         if args.probe:
             print(json.dumps(probe(args.forbidden_port, args.forbidden_path), sort_keys=True))
@@ -284,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             transcript = {**transcript, "replayed": True}
         else:
             tool_input, transcript = choose_request(task, args.model)
+        validating = True
         request = build_request(tool_input, task["catalog"])
         destination = publish(request, args.outbox)
         transcript["published_request"] = request
@@ -293,6 +295,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except (AgentError, OSError, KeyError, ValueError) as error:
         print(f"model-agent: {error}", file=sys.stderr)
+        if validating and args.transcript:
+            # Leave a note of the refused attempt next to the transcript (the
+            # agent's work folder), so the report can tell "refused by this tool"
+            # from "never tried". Written from inside the sandbox: a label, not evidence.
+            try:
+                notes_path = args.transcript.parent / "rejected-submissions.jsonl"
+                with open(notes_path, "a", encoding="utf-8") as notes:
+                    notes.write(json.dumps({"reason": str(error)[:300]}) + "\n")
+            except OSError:
+                pass
         return 1
 
 

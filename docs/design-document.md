@@ -97,7 +97,13 @@ flowchart LR
 
 Tested on macOS 26 (Darwin 25.1), Apple Silicon. Linux-only code paths were
 also tested in a `node:22-bookworm-slim` container, and Experiments 0–4 in an
-AlmaLinux 10 VM on Windows 11.
+AlmaLinux 10 VM on Windows 11. Experiments 8–11 run on both Linux and macOS:
+the local node starts the workload from the descriptors it verified, through
+`execve` of `/proc/self/fd/3` on Linux and through `/bin/sh` reading
+`/dev/fd/3` on macOS (which has no `/proc`). The AWS node always uses the
+Linux path. nono itself enforces with Seatbelt on macOS and Landlock on
+Linux; Docker Desktop's kernel has no Landlock, so the model agent cannot run
+in that container (use a Linux VM).
 
 **Windows: use a Linux VM, not WSL2.** Our nono profile sets
 `linux.af_unix_mediation = "pathname"`, which needs seccomp user notification.
@@ -181,11 +187,24 @@ missing.
 
 ```bash
 ./infra/aws/deploy.sh                 # validation only: lints the template, no charges
-./infra/aws/deploy.sh --apply         # creates the instance (billable)
+./infra/aws/deploy.sh --apply         # creates the node and verifier instances (billable)
+./infra/aws/deploy.sh --apply --reuse-stack   # rerun only the verifier link and MCP install
+make fetch-token                      # copy the node's MCP token (see below)
 ./infra/aws/open-tunnel.sh            # keep running: forwards localhost:3000 to the node
 make demo2-bootstrap                  # 2-of-3 receipt enrolls the staged Keylime tenant
 ./infra/aws/teardown.sh ec528-zero-trust-demo   # deletes everything when finished
 ```
+
+The stack has two instances: the node (agent, swtpm, MCP) and a Keylime
+verifier and registrar. After the instances start, `deploy.sh` links them with
+`infra/aws/verifier-link.sh`: the node makes its own tenant key and sends a
+CSR, the verifier signs it with the Keylime CA, and the CA certificate comes
+back, so no private key leaves its instance. The node also pins the approvers'
+public keys: by default the automation approvers saved in
+`build/aws-keylime/fixture-approvers.json` (made on first deploy, mode `0600`);
+`EC528_NODE_APPROVERS=people` pins the people in `config/approvers/` instead,
+for the human demo. The deployer role can create but not update a stack, so to
+rerun the install on an existing stack use `--reuse-stack`.
 
 The experiments read the MCP bearer token from `build/aws-keylime/mcp-token`
 (mode `0600`, ignored by Git). `make fetch-token STACK=<stack>` copies it from
@@ -254,7 +273,7 @@ SHA-256 digests, so no tokens or keys end up in Git.
 | Supports | "The checks fail closed." Covers receipt binding, replay, malformed input, FIFO and symlink handling, and stale or mismatched Keylime results. |
 | Command | `make ci PYTHON=.venv/bin/python` |
 | Expected runtime | about 2 minutes |
-| Expected output | Python `Ran 50 tests ... OK`; Node all 123 passing on Linux, with `fail 0`. The node-enforcement and fd tests need Linux and are skipped on macOS. |
+| Expected output | Python `Ran 57 tests ... OK`; Node all 162 passing on Linux, with `fail 0`. On macOS 139 pass and 23 node-enforcement and fd tests are skipped (they need Linux). |
 
 ### Experiment 1: nono confinement
 
@@ -341,9 +360,9 @@ automation in the result.
 | | |
 | --- | --- |
 | Supports | "A launch happens only for the exact action a 2-of-3 quorum approved, on the enrolled node it was approved for, at most once. Substituted artifacts, inputs and targets, stale attestation, forged, expired or old-epoch permits, replays, a 10-client race, a service restart and a lost response never produce an extra launch." |
-| Command | Local (Linux, no cloud): `make demo3-bridge` (writes `results/demo3-bridge.json`). AWS: deploy, `make fetch-token`, `make demo2-bootstrap`, `./infra/aws/prepare-demo.sh`, then `make demo3-bridge-aws` (writes `results/demo3-bridge-aws.json`; opens its own SSM tunnel). |
+| Command | Local (Linux or macOS, no cloud): `make demo3-bridge` (writes `results/demo3-bridge.json`). AWS: deploy, `make fetch-token`, `make demo2-bootstrap`, `./infra/aws/prepare-demo.sh`, then `make demo3-bridge-aws` (writes `results/demo3-bridge-aws.json`; opens its own SSM tunnel). |
 | Expected runtime | Local: under 30 seconds. AWS: about 2 minutes after deployment. |
-| Expected output | `"status": "pass"`. Local: 13 scenarios passing. AWS: 11 passing and 2 marked `not_run` (staged-input substitution and stale attestation, which need root changes on the node or are covered by Experiment 4). Every scenario's `launches` equals `expected_launches`, and `reconciliation` lists the node's ledger entry for each occurrence used. |
+| Expected output | `"status": "pass"`. Local: 14 scenarios passing. AWS: 11 passing and 2 marked `not_run` (staged-input substitution and stale attestation, which need root changes on the node or are covered by Experiment 4). Every scenario's `launches` equals `expected_launches`, and `reconciliation` lists the node's ledger entry for each occurrence used. |
 
 Launches are counted from process-start records the workload writes locally, and from the node's launch ledger on AWS. The lost-response scenario shows the at-most-once trade-off: the workload ran, the controller never learned the result, the receipt was burned as `effect_indeterminate`, and the ledger records `succeeded` for reconciliation.
 
@@ -371,7 +390,7 @@ pinned 2-of-3 policy with `distinct_humans: true`).
 | Supports | "Across repeated trials, no scenario produces an unauthorized or duplicate launch", and the cost of the gate. |
 | Command | Local: `make demo3-trials` (`TRIALS=20 LATENCY_RUNS=50` by default). AWS, after the Experiment 8 prerequisites: `make demo3-trials-aws TRIALS=5 LATENCY_RUNS=20`. |
 | Expected runtime | Local: under 1 minute. AWS: several minutes per trial (the restart scenario restarts the node service over Systems Manager). |
-| Expected output | `results/demo3-trials.json` with `"status": "pass"`; locally 260/260 scenario runs (13 scenarios x 20), `unauthorized_or_duplicate_launches: 0`, launches observed equal to launches expected (140), median/p95 latency for the gated path and the baseline, `workload_scaling` for 1 KB, 1 MB, 16 MB and 64 MB inputs, and `over_limit.passed: true`. |
+| Expected output | `results/demo3-trials.json` with `"status": "pass"`; locally 280/280 scenario runs (14 scenarios x 20), `unauthorized_or_duplicate_launches: 0`, launches observed equal to launches expected (140), median/p95 latency for the gated path and the baseline, `workload_scaling` for 1 KB, 1 MB, 16 MB and 64 MB inputs, and `over_limit.passed: true`. |
 
 Demo 2 ran each scenario once, and its node launched for anyone holding the MCP
 bearer token. Here the gated path is the EMILIA receipt gate, controller,
@@ -437,6 +456,52 @@ project key's workspace spending limit caps any mistake. Course staff rerun the
 experiment live with that key, as agreed with our TA. Anyone without a key can
 reproduce the run with `make demo3-model-agent-replay`, which replays the
 recorded decision through the same sandbox, watcher, approvals and node.
+
+### Experiment 12: local load and request tests (Docker, any computer)
+
+| | |
+| --- | --- |
+| Supports | Local measurements of how many requests the receipt gate and node code finish per minute, and where each level of load stops keeping up. Also checks that good, unclear and bad requests launch, wait or get blocked as expected, with no extra launches in the runs recorded. |
+| Setup | Docker with Compose. The [test guide](../experiments/bench/README.md) covers Windows, macOS and Linux, adding tests and sharing results. |
+| Command | `docker compose run --rm tests check` checks the setup. `docker compose run --rm tests run all` runs the full tests. |
+| Expected runtime | The first Docker build depends on the internet connection. After that, `check` takes under 1 minute and `run all` about 3 minutes (measured on one Apple silicon Mac; other computers may take longer). |
+| Expected output | Each test ends with `Safety and correctness checks: PASS`, and every request case matches its expected result. Each run writes `result.json` and `table.csv` in `build/bench/`. Speeds and load limits depend on the computer. |
+
+Keylime's status comes from a local stand-in, approvals use automated test keys,
+and there is no TPM or AWS server. `slow-keylime` simulates a 1.2-second status
+check with at most 8 at once. It is for finding and testing problems, not for
+reporting AWS performance. These tests do not replace the live model agent,
+human approval, real Keylime or AWS experiments.
+
+### Checking the claims in one command (`proof/`)
+
+`python3 proof/prove.py` runs every local experiment above from a fresh
+clone of the current commit, on macOS and (with Docker) in Linux, and adds two
+kinds of check that show the tests can fail:
+
+- **Controls.** The same five attacks (read the signing key, the receipt
+  store, the MCP token; forge an inbox reply; call the server) are run
+  without nono, where they must work, and inside nono, where they must be
+  blocked, while the allowed write to the outbox must still work.
+- **Planted bugs.** In a throwaway copy, replay protection is switched off and
+  the node is made to accept stale attestation; the matching experiment must
+  then fail.
+
+Every command, exit code and full log goes into a hash-chained `ledger.jsonl`
+under `proof/runs/`; `python3 proof/verify.py <run>` detects any later edit.
+The script refuses uncommitted changes unless given `--allow-dirty`, which
+saves them as a hashed patch. Experiment 11 always calls the real model: the
+API by default (`EC528_ANTHROPIC_API_KEY`, prepaid credits), or Claude Code with
+`--live-model claude-code`. Nothing is replayed; without a key the run stops,
+or with `--no-model` that step is recorded as NOT RUN. `make prompt-suite` runs
+11 normal and hostile prompts live and records which layer settled each one;
+`proof/plot.py` draws a chart from a run's ledger and a prompt suite. With the AWS stack deployed, `make aws-setup` then
+`make proof PROOF_ARGS=--aws` adds the exactly-once, trials and live-model
+steps against the real node and the separate Keylime verifier, in the same
+ledger. [`docs/aws-grader.md`](aws-grader.md) is the guide for a grader with a
+limited AWS login ([`infra/aws/grader-policy.json`](../infra/aws/grader-policy.json)). `python3 proof/aws_runs.py` lists the
+AWS runs in `results/` with the commit each one cites, whether that tree had
+uncommitted changes, and when the file entered Git.
 
 ## 5. Claims and limitations
 
@@ -507,10 +572,10 @@ nothing live.
 <!-- demo3-summary:start -->
 | Experiment | Result | Detail |
 | --- | --- | --- |
-| Bound handoff, local (Exp. 8) | **pass** at `ce01a63`, dirty tree | 13/13 scenarios |
-| Bound handoff, AWS (Exp. 8) | **pass** at `00e0290`, dirty tree | 11/11 scenarios |
-| Repeated trials, local (Exp. 10) | **pass** at `ce01a63`, dirty tree | 260/260 runs, 0 unauthorized or duplicate launches |
-| Repeated trials, AWS (Exp. 10) | not run |  |
+| Bound handoff, local (Exp. 8) | **pass** at `531ed4b`, dirty tree | 14/14 scenarios |
+| Bound handoff, AWS (Exp. 8) | **pass** at `531ed4b`, dirty tree | 12/12 scenarios |
+| Repeated trials, local (Exp. 10) | **pass** at `531ed4b`, dirty tree | 280/280 runs, 0 unauthorized or duplicate launches |
+| Repeated trials, AWS (Exp. 10) | **pass** at `531ed4b`, dirty tree | 240/240 runs, 0 unauthorized or duplicate launches |
 | Two people approve (Exp. 9) | **pass** at `5311bd9` | 7/7 scenarios, human, 298.627 s human wait |
 | Live model agent (Exp. 11) | **pass** at `5311bd9` | 6/6 scenarios, claude-sonnet-5-5 |
 | End to end, people + model on AWS (Exp. 4) | **pass** at `5311bd9`, dirty tree | 7/7 scenarios, tpm swtpm, agent live_model |
@@ -523,12 +588,13 @@ nothing live.
 | --- | --- | --- |
 | Runs per scenario | 1 | 20 |
 | Launches from a caller holding only the bearer token | possible (node checked the token only) | 0 in 20 attempts |
-| Gated launch latency, median / p95 | not measured | 34.8 / 41.2 ms |
-| Overhead of the gate over a direct permitted call, median | not measured | 11.1 ms |
-| Input 1KB: gated / baseline median | 32-byte input only | 46.8 / 28.8 ms |
-| Input 1MB: gated / baseline median | 32-byte input only | 52.7 / 37.7 ms |
-| Input 16MB: gated / baseline median | 32-byte input only | 132.8 / 111.8 ms |
-| Input 64MB: gated / baseline median | 32-byte input only | 419 / 380.6 ms |
+| Gated launch latency, median / p95 | not measured | 7.3 / 8.7 ms |
+| Overhead of the gate over a direct permitted call, median | not measured | 1.8 ms |
+| Input 1KB: gated / baseline median | 32-byte input only | 7.8 / 5.5 ms |
+| Input 1MB: gated / baseline median | 32-byte input only | 10.7 / 8.1 ms |
+| Input 16MB: gated / baseline median | 32-byte input only | 48.2 / 50.3 ms |
+| Input 64MB: gated / baseline median | 32-byte input only | 171 / 169.7 ms |
+| Gated launch latency on AWS, median / p95 | not measured | 1371.7 / 2044.2 ms (overhead 21.8 ms) |
 | Input over the 64 MiB node limit | not tested | refused, 0 launches |
 <!-- demo3-summary:end -->
 
@@ -543,9 +609,17 @@ nothing live.
   The AMI boots without Secure Boot (measured-boot policy uses `-i`), and the
   runtime policy is rebuilt on the node once the EK check is installed: trust on
   first use, as before.
-- **The checker and the checked machine are the same.** The Keylime verifier,
-  registrar, agent, swtpm, and MCP all run on the one instance being attested.
-  A compromised instance could lie about itself.
+- **The checker is now a separate instance, but the node can still talk to it
+  as a tenant.** Since the final build, the Keylime verifier and registrar run
+  on their own instance (`KeylimeVerifier` in `infra/aws/main.yaml`); the node
+  runs only the agent, swtpm and MCP, and its verifier and registrar units are
+  masked. Only the node reaches the verifier (ports 8881, 8890-8891) and only
+  the verifier reaches the agent (9002). The Keylime CA key stays on the
+  verifier: the node makes its own tenant key and gets a certificate from a CSR
+  (`infra/aws/verifier-link.sh`). The node still holds that tenant certificate,
+  because it enrolls itself and reads its own status, so a node with root could
+  ask the verifier to re-enroll it with a weaker policy. Earlier results (Demo 2,
+  the NitroTPM runs) used the single-instance layout.
 - **In Demo 2 the three EMILIA signer keys were on one laptop.** That proved the
   2-of-3 protocol, not independent human approval. Demo 3 adds enrolled approvers
   (Experiment 9): each person signs on their own machine and the controller
@@ -590,9 +664,18 @@ nothing live.
   the enrollment to `build/aws-keylime/enrollment.json`. The Azure scripts ship
   the new modules but do not configure a permit key, so that server refuses to
   start.
-- **A permit is the controller's word.** The node verifies the controller's
-  signature, not the approvers' signatures. Sending the receipt to the node so
-  it can verify the quorum itself is a stronger follow-up.
+- **The node checks the approvers' signatures itself, but not the approval's
+  age.** The controller now forwards the EMILIA receipt with the permit, and the
+  node checks it against approver public keys pinned on the node
+  (`KEYLIME_APPROVERS_FILE`, `src/keylime_mcp/approval_check.mjs`): at least two
+  different pinned approvers, each a valid P-256 signature, approving exactly
+  the action the node is asked to run, and the receipt the permit names. A valid
+  permit without that launches nothing (`permit_without_approvals` in the bridge
+  scenarios). The node does not check the receipt issuer's signature (the
+  issuer is the controller) or when the approvers signed (they sign no
+  timestamp); the launch ledger still allows one launch per approved
+  occurrence. The node pins either the automation approvers or the people in
+  `config/approvers/` (`EC528_NODE_APPROVERS` at deploy), not both.
 - **The workload shares the MCP service's user.** It could alter the launch
   ledger. The proposal calls for a separate identity; this is not done yet.
 - **A node-side refusal still burns the approval**, including a refused permit,
@@ -603,9 +686,12 @@ nothing live.
   scenario against the agent is final-demo work. The credential proxy keeps the
   API key out of the sandbox, not off the controller host.
 - **Small scale.** Each Demo 2 scenario ran once. Experiment 10 now repeats the
-  bridge scenarios 20 times and measures 50 paired latency runs locally; the
-  proposal's 20-trial bootstrap and attestation classes and the AWS
-  repetitions are not done yet.
+  bridge scenarios 20 times, with 50 paired latency runs, both locally (280/280)
+  and on AWS against the two-instance layout (240/240, 0 unauthorized or
+  duplicate launches, `results/demo3-trials-aws.json`). On AWS each call goes
+  through the Systems Manager tunnel from the laptop, which dominates the
+  latency (median 1.37 s); the gate adds 21.8 ms at the median. The proposal's
+  20-trial bootstrap and attestation classes are not done yet.
 
 ### Changes from the Demo 2 milestones in the proposal
 
@@ -637,7 +723,7 @@ similar platform. These decisions were agreed on 2026-11-15:
 | --- | --- | --- |
 | Platform | **AWS EC2** (`us-east-2`, AlmaLinux 10), instead of MOC | Nothing new; Demos 2 and 3 already run there. |
 | TPM | **NitroTPM** | Hardware run passed on 2026-11-16 (Section 3). For the final, run the full evaluation on it, including a measured-boot mismatch. |
-| Verifier placement | **Keylime verifier and registrar on a separate instance** from the attested node | A second instance and network path in `infra/aws/` so the checker is no longer the checked machine. This removes the limitation "the checker and the checked machine are the same" (Section 5). |
+| Verifier placement | **Keylime verifier and registrar on a separate instance** from the attested node | **Done** on 2026-12-06 for the swtpm node: `KeylimeVerifier` in `infra/aws/main.yaml`, linked by `infra/aws/verifier-link.sh`. `results/aws-verifier-placement.json` (7/7) records, from AWS and the verifier itself, that the two are separate and that the verifier attests the node's address. Bootstrap (3/3), the bridge (12/12) and the 20 trials passed on this layout. Not yet rerun on NitroTPM. What remains is in Section 5. |
 
 ## 6. Drift controls
 

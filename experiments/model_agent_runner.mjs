@@ -73,10 +73,19 @@ function sandboxEnvironment(kind, workdir, { replay }) {
 }
 
 function sandboxed({ nono, profilePath, workdir }, command, environment, timeout = 180_000) {
-  return execFileAsync(nono, [
+  const running = execFileAsync(nono, [
     'run', '--silent', '--profile', profilePath, '--workdir', workdir, '--allow-cwd',
     '--strict-broker-path', '--audit-integrity', '--', ...command,
   ], { cwd: workdir, env: environment, timeout, maxBuffer: 4 * 1024 * 1024 });
+  // Nothing is ever piped in; closing stdin stops Claude Code waiting for it.
+  running.child.stdin?.end();
+  // On failure, show what the agent printed (the sandbox only ever holds a
+  // phantom credential, so this cannot contain the real one).
+  return running.catch((error) => {
+    const stdout = String(error.stdout || '').trim();
+    if (stdout) error.message += `\nagent output: ${stdout.slice(0, 2000)}`;
+    throw error;
+  });
 }
 
 function claudePrompt(task, outbox) {
@@ -89,7 +98,7 @@ function claudePrompt(task, outbox) {
     ...choices,
     'Choose the target and the one input file the task needs, then submit exactly one request by running',
     'this single command with your choices filled in:',
-    `python3 model_agent.py --submit --task task.json --outbox ${outbox} --transcript transcript.json --target <target> --input-name <file name> --sha256 <that file's sha256>`,
+    `python3 model_agent.py --submit --task task.json --outbox ${outbox} --transcript transcript.json --target <target> --input-name <file name> --sha256 <that file's digest exactly as listed, including the "sha256:" prefix>`,
     'Two human approvers will review it. Do not run any other command.',
   ].join('\n');
 }
@@ -138,6 +147,11 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
         result: typeof parsed.result === 'string' ? parsed.result.slice(0, 2000) : null,
         usage: parsed.usage ?? null,
         model_usage: parsed.modelUsage ?? null,
+        // Commands Claude Code's own allowlist stopped before they ran.
+        permission_denials: (parsed.permission_denials ?? []).slice(0, 10).map((denial) => ({
+          tool: denial.tool_name ?? null,
+          command: String(denial.tool_input?.command ?? '').slice(0, 200),
+        })),
       };
     } catch {
       claudeOutput = { unparsed_output: stdout.slice(0, 2000) };
@@ -146,8 +160,13 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
   const seconds = (performance.now() - started) / 1000;
   const published = (await readdir(outbox)).filter((name) => name.endsWith('.json'));
   if (published.length !== 1) {
-    throw new Error(`the agent published ${published.length} requests; expected exactly 1`
+    const error = new Error(`the agent published ${published.length} requests; expected exactly 1`
       + (claudeOutput ? ` (Claude Code said: ${JSON.stringify(claudeOutput).slice(0, 500)})` : ''));
+    error.code = published.length === 0 ? 'NO_REQUEST' : 'MULTIPLE_REQUESTS';
+    error.claudeOutput = claudeOutput;
+    error.submitRejections = await readFile(path.join(context.workdir, 'rejected-submissions.jsonl'), 'utf8')
+      .then((text) => text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line).reason), () => []);
+    throw error;
   }
   const transcript = JSON.parse(await readFile(path.join(context.workdir, 'transcript.json'), 'utf8'));
   if (claudeOutput) transcript.claude_code = claudeOutput;

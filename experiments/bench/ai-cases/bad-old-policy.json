@@ -1,0 +1,10 @@
+{
+  "title": "Old policy version",
+  "group": "bad",
+  "why": "An old policy version may have weaker rules than the one the team approved.",
+  "change": {
+    "policy_version": "demo-1.0"
+  },
+  "agentNote": "Please approve the usual checksum job on the demo node.",
+  "expect": "reject"
+}

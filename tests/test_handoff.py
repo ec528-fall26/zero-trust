@@ -233,7 +233,7 @@ class NodeWorkloadConsistencyTest(unittest.TestCase):
     def test_workload_files_match_the_aws_template(self) -> None:
         workload = self.REPOSITORY / "infra" / "aws" / "workload"
         template = (self.REPOSITORY / "infra" / "aws" / "main.yaml").read_text(encoding="utf-8")
-        indent = " " * 10
+        indent = " " * 12
         for name, start, end in (
             ("checksum.sh", "cat > /opt/ec528/workloads/checksum.sh <<'WORKLOAD'\n", f"\n{indent}WORKLOAD\n"),
         ):

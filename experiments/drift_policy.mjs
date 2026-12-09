@@ -30,6 +30,7 @@ import {
   createReceiptRequiredDispatcher,
   DurableReceiptStore,
 } from '../src/controller/receipt_required_mcp.mjs';
+import { createApproverFixture } from './approver_fixture.mjs';
 import { createPermitFixture } from './permit_fixture.mjs';
 import { createAttestAndDeploy } from '../src/keylime_mcp/attest_and_deploy.mjs';
 import { LaunchLedger } from '../src/keylime_mcp/launch_ledger.mjs';
@@ -126,6 +127,9 @@ async function main() {
     // A node whose Keylime policy file is `keylimeBytes`.  Its accepted
     // policy_version is derived from that file and the controller's bundle.
     let sequence = 0;
+    // One set of approvers for every controller and node in this run: each
+    // node pins their public keys and checks their signatures itself.
+    const approvers = createApproverFixture();
     async function buildNode(keylimeBytes, approvalPolicy) {
       sequence += 1;
       const directory = path.join(root, `node-${sequence}`);
@@ -136,7 +140,7 @@ async function main() {
       await writeFile(approvalPolicyPath, JSON.stringify(approvalPolicy));
       const policyVersion = await policyVersionFromFiles({ keylimePolicyPath, approvalPolicyPath });
       const state = { workloadRuns: 0 };
-      const permits = createPermitFixture({ target: TARGET, agentId: AGENT_ID });
+      const permits = createPermitFixture({ target: TARGET, agentId: AGENT_ID, approvers });
       const handler = createAttestAndDeploy({
         statusCommand: '/fixed/status',
         artifactPath,
@@ -144,6 +148,7 @@ async function main() {
         target: TARGET,
         agentId: AGENT_ID,
         permitVerifier: permits.verifier,
+        approvalVerifier: permits.approvalVerifier,
         launchLedger: new LaunchLedger(path.join(directory, 'launch-ledger')),
         policyVersion,
         requiredOwnerUid: process.getuid(),
@@ -166,7 +171,7 @@ async function main() {
         },
       });
       return {
-        handler: (observed, extra) => handler(observed, permits.sign(observed, extra?.receiptId)),
+        handler: (observed, extra) => handler(observed, permits.sign(observed, extra?.receiptId), extra?.receipt),
         policyVersion,
         state,
       };
@@ -189,6 +194,7 @@ async function main() {
         keylimePolicySha256: digest(keylimeBytes),
         bindPolicyVersion,
         keylimeHandler: (observed, extra) => delegate.handler(observed, extra),
+        fixtureApprovers: approvers.entries,
       });
       return { controller, delegate };
     }

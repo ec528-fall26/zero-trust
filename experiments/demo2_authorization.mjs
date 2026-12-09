@@ -25,7 +25,7 @@ const outputPath = path.resolve(
 );
 const LIMITATIONS = Object.freeze([
   'swtpm is not a hardware root of trust.',
-  'The Keylime verifier, registrar, agent, swtpm and MCP all run on the same instance they are checking. This proves the protocol works, not independent attestation.',
+  'The Keylime verifier and registrar run on a separate instance; the agent, swtpm and MCP run on the node they check. The node holds a tenant certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.',
   'The three EMILIA signer keys are on one machine. This proves the protocol works, not independent human approval.',
 ]);
 

@@ -11,6 +11,7 @@ import {
 } from '@modelcontextprotocol/node';
 import * as z from 'zod/v4';
 
+import { ApprovalRefused } from './approval_check.mjs';
 import { PermitRefused } from './permit.mjs';
 
 // Only the envelope is described here.  permit.mjs validates the contents, so
@@ -19,6 +20,10 @@ const permitSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
   signature: z.string().max(256),
 }).strict();
+
+// The EMILIA receipt the controller forwards.  approval_check.mjs validates
+// its contents and size against the approver keys pinned on this node.
+const receiptSchema = z.record(z.string(), z.unknown());
 
 const actionSchema = z.object({
   action_type: z.literal('workload.execute'),
@@ -29,6 +34,7 @@ const actionSchema = z.object({
   occurrence_id: z.string().uuid(),
   policy_version: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
   permit: permitSchema,
+  receipt: receiptSchema,
 }).strict();
 
 const bootstrapSchema = z.object({
@@ -40,6 +46,7 @@ const bootstrapSchema = z.object({
   occurrence_id: z.string().uuid(),
   policy_version: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
   permit: permitSchema,
+  receipt: receiptSchema,
 }).strict();
 
 export function bearerTokenDigest(token) {
@@ -53,7 +60,7 @@ function authorized(request, expectedDigest) {
 }
 
 function logRefusal(tool, error) {
-  const detail = error instanceof PermitRefused ? ` (${error.reason})` : '';
+  const detail = error instanceof PermitRefused || error instanceof ApprovalRefused ? ` (${error.reason})` : '';
   process.stderr.write(`keylime-mcp: ${tool} refused${detail}\n`);
 }
 
@@ -62,12 +69,12 @@ function createMcpServer(handler, bootstrapHandler) {
   server.registerTool(
     'attest_and_deploy',
     {
-      description: 'Require a signed permit and fresh Keylime attestation, then run the pinned workload once.',
+      description: 'Require a signed permit, the approvers\' signed receipt and fresh Keylime attestation, then run the pinned workload once.',
       inputSchema: actionSchema,
     },
-    async ({ permit, ...action }) => {
+    async ({ permit, receipt, ...action }) => {
       try {
-        const result = await handler(action, permit);
+        const result = await handler(action, permit, receipt);
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,
@@ -84,12 +91,12 @@ function createMcpServer(handler, bootstrapHandler) {
   server.registerTool(
     'bootstrap_keylime_tenant',
     {
-      description: 'Enroll the pinned Keylime agent only with a permit for an exact-action quorum approval.',
+      description: 'Enroll the pinned Keylime agent only with a permit and the approvers\' signed receipt for this exact action.',
       inputSchema: bootstrapSchema,
     },
-    async ({ permit, ...action }) => {
+    async ({ permit, receipt, ...action }) => {
       try {
-        const result = await bootstrapHandler(action, permit);
+        const result = await bootstrapHandler(action, permit, receipt);
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,

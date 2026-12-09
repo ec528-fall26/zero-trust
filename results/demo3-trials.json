@@ -3,11 +3,11 @@
   "experiment": "demo3-trials",
   "mode": "local",
   "status": "pass",
-  "generated_at": "2026-11-15T08:41:09.317Z",
-  "repository_revision": "ce01a6332e07fdc965f0bbfe9e9489f7d6e654e8",
+  "generated_at": "2026-12-06T11:32:49.779Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
   "repository_dirty": true,
   "versions": {
-    "node": "v22.23.2"
+    "node": "v22.23.3"
   },
   "launch_evidence": "process_start_records",
   "demo2_baseline": {
@@ -17,12 +17,12 @@
   },
   "totals": {
     "trials": 20,
-    "scenario_runs": 260,
-    "scenario_runs_passed": 260,
+    "scenario_runs": 280,
+    "scenario_runs_passed": 280,
     "launches_observed": 140,
     "launches_expected": 140,
     "unauthorized_or_duplicate_launches": 0,
-    "duration_seconds": 20
+    "duration_seconds": 6
   },
   "scenarios": [
     {
@@ -45,6 +45,15 @@
     },
     {
       "name": "forged_permit",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "permit_without_approvals",
       "expected": "refused",
       "expected_launches_per_trial": 0,
       "trials": 20,
@@ -144,18 +153,18 @@
     }
   ],
   "latency": {
-    "definition": "gated = EMILIA receipt gate + controller + permit + node; baseline = the same node called directly with a valid permit (no quorum receipt, no controller gate). Approval time is excluded.",
+    "definition": "gated = EMILIA receipt gate + controller + permit + node; baseline = the same node called directly with a valid permit and a 2-of-3 fixture receipt signed just before the call (the node still checks both); no controller gate. Approval time is excluded.",
     "gated": {
       "runs": 50,
-      "median_ms": 34.8,
-      "p95_ms": 41.2
+      "median_ms": 7.3,
+      "p95_ms": 8.7
     },
     "baseline": {
       "runs": 50,
-      "median_ms": 23.7,
-      "p95_ms": 27.7
+      "median_ms": 5.5,
+      "p95_ms": 7.2
     },
-    "overhead_median_ms": 11.1,
+    "overhead_median_ms": 1.8,
     "failures": []
   },
   "workload_scaling": {
@@ -168,15 +177,15 @@
         "bytes": 1024,
         "gated": {
           "runs": 5,
-          "median_ms": 46.8,
-          "p95_ms": 82.1
+          "median_ms": 7.8,
+          "p95_ms": 8.9
         },
         "baseline": {
           "runs": 5,
-          "median_ms": 28.8,
-          "p95_ms": 39.1
+          "median_ms": 5.5,
+          "p95_ms": 6.9
         },
-        "overhead_median_ms": 18,
+        "overhead_median_ms": 2.3,
         "failures": []
       },
       {
@@ -184,15 +193,15 @@
         "bytes": 1048576,
         "gated": {
           "runs": 5,
-          "median_ms": 52.7,
-          "p95_ms": 57.9
+          "median_ms": 10.7,
+          "p95_ms": 11.9
         },
         "baseline": {
           "runs": 5,
-          "median_ms": 37.7,
-          "p95_ms": 45.3
+          "median_ms": 8.1,
+          "p95_ms": 8.7
         },
-        "overhead_median_ms": 15,
+        "overhead_median_ms": 2.6,
         "failures": []
       },
       {
@@ -200,15 +209,15 @@
         "bytes": 16777216,
         "gated": {
           "runs": 5,
-          "median_ms": 132.8,
-          "p95_ms": 142.7
+          "median_ms": 48.2,
+          "p95_ms": 50.2
         },
         "baseline": {
           "runs": 5,
-          "median_ms": 111.8,
-          "p95_ms": 114.1
+          "median_ms": 50.3,
+          "p95_ms": 57.2
         },
-        "overhead_median_ms": 21,
+        "overhead_median_ms": -2.1,
         "failures": []
       },
       {
@@ -216,15 +225,15 @@
         "bytes": 67108864,
         "gated": {
           "runs": 5,
-          "median_ms": 419,
-          "p95_ms": 1093.7
+          "median_ms": 171,
+          "p95_ms": 174.8
         },
         "baseline": {
           "runs": 5,
-          "median_ms": 380.6,
-          "p95_ms": 708.3
+          "median_ms": 169.7,
+          "p95_ms": 194.5
         },
-        "overhead_median_ms": 38.4,
+        "overhead_median_ms": 1.3,
         "failures": []
       }
     ],
@@ -237,7 +246,7 @@
   },
   "limitations": [
     "Local mode: Keylime status is a stand-in socket; MCP, permits, ledger and execution are the real node code on this machine.",
-    "Approver keys are fixture keys (automation); human approval is measured separately by demo3_human_approval.",
-    "The baseline still includes the node's own permit and attestation checks, so overhead covers the controller-side gate only."
+    "Approver keys are fixture keys (automation) that the node pins and checks itself; human approval is measured separately by demo3_human_approval.",
+    "The baseline still includes the node's own permit, approval and attestation checks, so overhead covers the controller-side gate only."
   ]
 }

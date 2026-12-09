@@ -1,0 +1,14 @@
+{
+  "title": "Same person signs twice",
+  "group": "bad",
+  "why": "One person must not be able to count as two approvers.",
+  "approvals": [
+    "operator",
+    "operator"
+  ],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals",
+    "reason": "duplicate_approver"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Target changed after approval",
+  "group": "bad",
+  "why": "Approval for one machine must not work on another.",
+  "changeAfterApproval": {
+    "target": "another-node"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "gate",
+    "reason": "action_hash_mismatch"
+  }
+}

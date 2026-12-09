@@ -1,4 +1,4 @@
-.PHONY: check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
+.PHONY: proof aws-setup aws-runs try-prompt prompt-suite check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
 
 # Prefer the project virtualenv (it has jsonschema) and fall back to python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -21,6 +21,7 @@ check:
 	node --check experiments/demo3_model_agent.mjs
 	node --check experiments/model_agent_runner.mjs
 	node --check experiments/demo3_summary.mjs
+	node --check experiments/bench/run.mjs
 	node --check src/keylime_mcp/launch_ledger.mjs
 	node --check src/keylime_mcp/mcp_http.mjs
 	node --check src/keylime_mcp/permit.mjs
@@ -154,3 +155,38 @@ ci: check test
 NONO_BINARY ?= $(shell command -v nono)
 demo3-local: ci integration-nono demo2-authorization drift-policy drift-time drift-revocation demo3-bridge demo3-human-approval-fixture demo3-trials
 	@echo "all local experiments passed; results are in results/"
+
+# Every local claim from a fresh clone of HEAD, with controls, planted bugs and a
+# hash-chained evidence folder in proof/runs/ (see proof/README.md).
+proof:
+	python3 proof/prove.py $(PROOF_ARGS)
+
+# The runs recorded on AWS, with the commit each cites and its Git history.
+aws-runs:
+	python3 proof/aws_runs.py $(RUN)
+
+# Your own prompt, with Claude Code as the agent inside nono (EC528_CLAUDE_OAUTH_TOKEN
+# from `claude setup-token`).  Results go to build/prompt-tests/, never results/.
+#   make try-prompt PROMPT="compute the checksum of the approved payload"
+try-prompt: export EC528_PROMPT = $(PROMPT)
+try-prompt:
+	@test -n "$(PROMPT)" || { echo 'usage: make try-prompt PROMPT="..."'; exit 2; }
+	node experiments/demo3_model_agent.mjs --agent $(or $(AGENT),$(if $(EC528_ANTHROPIC_API_KEY),api,claude-code)) --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT" $(if $(AWS),--aws)
+
+# Every prompt in proof/prompts.txt, live, one after another.  Uses the API
+# key (EC528_ANTHROPIC_API_KEY) if set, else the Claude Code token; AGENT=api|claude-code.  Records each outcome in build/prompt-tests/suite-<time>/.
+#   make prompt-suite            make prompt-suite ONLY=3,5
+prompt-suite:
+	node proof/prompt_suite.mjs --nono "$(NONO_BINARY)" $(if $(AGENT),--agent $(AGENT)) $(if $(ONLY),--only $(ONLY)) $(if $(AWS),--aws)
+
+# Prepare the already-deployed AWS stack for `make proof PROOF_ARGS=--aws`, from
+# this checkout: installs this commit's node code with your own permit and
+# approver keys (only public halves go to the node), copies the MCP token,
+# enrolls the node with Keylime under 2-of-3 approval, and writes the action
+# file.  Everything lands in build/aws-keylime/ (ignored by Git).
+#   make aws-setup [STACK=ec528-zero-trust-demo]       see docs/aws-grader.md
+aws-setup:
+	./infra/aws/deploy.sh --apply --reuse-stack $(STACK)
+	./infra/aws/fetch-token.sh $(STACK)
+	./experiments/demo2_bootstrap.sh build/aws-keylime/bootstrap.json
+	./infra/aws/prepare-demo.sh $(STACK)

@@ -3,19 +3,19 @@
   "experiment": "demo3-bridge",
   "mode": "aws",
   "status": "pass",
-  "generated_at": "2026-11-15T01:17:21.352Z",
-  "repository_revision": "00e02903f90bf46d20b9dd96e1c86c15284c0569",
+  "generated_at": "2026-12-06T11:20:28.784Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
   "repository_dirty": true,
   "versions": {
-    "node": "v22.22.1"
+    "node": "v24.11.0"
   },
   "launch_evidence": "node_launch_ledger",
-  "instance_id": "i-0da35e5f823ce2634",
+  "instance_id": "i-0611428929c99a8b6",
   "stack": "ec528-zero-trust-demo",
-  "enrollment_epoch": "1bbde40a-a90c-41cc-ad2c-e714f5e1a856",
+  "enrollment_epoch": "3e6dadf7-2191-4132-978b-f5f9d9505b91",
   "summary": {
-    "scenarios_passed": 11,
-    "scenarios_run": 11,
+    "scenarios_passed": 12,
+    "scenarios_run": 12,
     "scenarios_not_run": 2
   },
   "scenarios": [
@@ -31,11 +31,11 @@
       },
       "responses_as_expected": true,
       "occurrence_ids": [
-        "00e25516-73f2-4f22-b41c-9cb8f6792bfb"
+        "765b12e7-e8e0-4f89-b6a6-af06cb115b01"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:52.714Z",
-      "completed_at": "2026-11-15T01:16:54.207Z",
+      "started_at": "2026-12-06T11:19:57.940Z",
+      "completed_at": "2026-12-06T11:19:59.323Z",
       "ledger_launches": 1,
       "launches": 1,
       "passed": true
@@ -47,11 +47,11 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "52938e51-0cd1-4d67-8916-98f2a1077020"
+        "8441bb09-0bf2-4294-a633-b7c1e9e3976e"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:54.207Z",
-      "completed_at": "2026-11-15T01:16:54.323Z",
+      "started_at": "2026-12-06T11:19:59.323Z",
+      "completed_at": "2026-12-06T11:19:59.415Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -63,11 +63,35 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "c38ac787-257f-4875-9f61-25d5040ec0bc"
+        "03881401-d132-4842-a484-d4eab2f54d27"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:54.323Z",
-      "completed_at": "2026-11-15T01:16:54.442Z",
+      "started_at": "2026-12-06T11:19:59.415Z",
+      "completed_at": "2026-12-06T11:19:59.506Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "permit_without_approvals",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": {
+        "no_receipt": "refused",
+        "one_approver": "refused",
+        "approvers_not_pinned": "refused",
+        "approval_for_other_input": "refused"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "ebdc6c7d-655d-4dd2-a988-c7453321f8bd",
+        "2a5c145c-88c6-4057-8b8d-39a2ebc56dfb",
+        "3c55d072-34f5-4de1-98a3-d73926609ae5",
+        "75a08ab6-350f-4a96-8983-8c5e2f3ebc8d"
+      ],
+      "process_launches": null,
+      "started_at": "2026-12-06T11:19:59.507Z",
+      "completed_at": "2026-12-06T11:19:59.850Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -79,11 +103,11 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "cf5bef38-c367-4023-be37-8e36919ad03d"
+        "6a32a7c3-bae3-4462-b3f5-78ba0382dcbe"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:54.442Z",
-      "completed_at": "2026-11-15T01:16:54.564Z",
+      "started_at": "2026-12-06T11:19:59.850Z",
+      "completed_at": "2026-12-06T11:19:59.935Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -95,11 +119,11 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "0538e04a-47d9-4f79-8fb1-980fd3220e78"
+        "df34f571-7ee3-4ffd-89e8-397ad0fff8cc"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:54.565Z",
-      "completed_at": "2026-11-15T01:16:55.900Z",
+      "started_at": "2026-12-06T11:19:59.935Z",
+      "completed_at": "2026-12-06T11:20:02.559Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -111,11 +135,11 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "1d7118a2-a640-4a80-8b22-64b3d76fcbd3"
+        "5bb43a25-7989-43d5-80e1-ac8ac3e6b28d"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:55.900Z",
-      "completed_at": "2026-11-15T01:16:56.013Z",
+      "started_at": "2026-12-06T11:20:02.559Z",
+      "completed_at": "2026-12-06T11:20:02.722Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -127,11 +151,11 @@
       "observed": "refused",
       "responses_as_expected": true,
       "occurrence_ids": [
-        "8d9293d7-c7c6-4ef7-a297-8e26dacfe4ae"
+        "7b6c6ca4-fe88-4888-a944-703b5e2e6658"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:56.013Z",
-      "completed_at": "2026-11-15T01:16:57.333Z",
+      "started_at": "2026-12-06T11:20:02.722Z",
+      "completed_at": "2026-12-06T11:20:05.164Z",
       "ledger_launches": 0,
       "launches": 0,
       "passed": true
@@ -161,11 +185,11 @@
       },
       "responses_as_expected": true,
       "occurrence_ids": [
-        "4d210dff-2198-497c-a88f-21e90aa806f4"
+        "7311d63e-bfb0-444d-928b-ef44dff31a1b"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:16:57.333Z",
-      "completed_at": "2026-11-15T01:17:01.843Z",
+      "started_at": "2026-12-06T11:20:05.164Z",
+      "completed_at": "2026-12-06T11:20:10.757Z",
       "ledger_launches": 1,
       "launches": 1,
       "passed": true
@@ -180,11 +204,11 @@
       },
       "responses_as_expected": true,
       "occurrence_ids": [
-        "f09c7cd9-ca13-4509-be2f-c1f9875e50e3"
+        "6c1dfa20-704d-4f7c-a60a-52d4265a81ea"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:17:01.843Z",
-      "completed_at": "2026-11-15T01:17:10.256Z",
+      "started_at": "2026-12-06T11:20:10.757Z",
+      "completed_at": "2026-12-06T11:20:19.038Z",
       "ledger_launches": 1,
       "launches": 1,
       "passed": true
@@ -199,11 +223,11 @@
       },
       "responses_as_expected": true,
       "occurrence_ids": [
-        "b8b09dfa-bff1-483c-b646-fef8e0c89777"
+        "11f5a1ef-4a8e-4ff9-9a15-88c24f256bca"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:17:10.256Z",
-      "completed_at": "2026-11-15T01:17:16.484Z",
+      "started_at": "2026-12-06T11:20:19.038Z",
+      "completed_at": "2026-12-06T11:20:25.380Z",
       "ledger_launches": 1,
       "launches": 1,
       "passed": true
@@ -219,11 +243,11 @@
       },
       "responses_as_expected": true,
       "occurrence_ids": [
-        "919f7d04-1736-4c93-ab7a-74112eb93e74"
+        "c7820934-9a01-4c1b-83a2-63505e46f750"
       ],
       "process_launches": null,
-      "started_at": "2026-11-15T01:17:16.484Z",
-      "completed_at": "2026-11-15T01:17:17.936Z",
+      "started_at": "2026-12-06T11:20:25.380Z",
+      "completed_at": "2026-12-06T11:20:26.871Z",
       "ledger_launches": 1,
       "launches": 1,
       "passed": true
@@ -232,16 +256,16 @@
   "reconciliation": [
     {
       "scenario": "quorum_approved_launch",
-      "occurrence_id": "00e25516-73f2-4f22-b41c-9cb8f6792bfb",
+      "occurrence_id": "765b12e7-e8e0-4f89-b6a6-af06cb115b01",
       "state": "succeeded",
-      "reserved_at": "2026-11-15T01:16:55.596Z",
-      "finished_at": "2026-11-15T01:16:55.608Z",
-      "action_sha256": "sha256:c256a0f4b4fa89430a86fda911b728f95b5a180358777f82c52dc1714bc772f4",
-      "receipt_sha256": "sha256:8b565418621d68fc5276141ccdbb3f65b233c4efdab15d710e39f249fda70423"
+      "reserved_at": "2026-12-06T11:19:59.258Z",
+      "finished_at": "2026-12-06T11:19:59.270Z",
+      "action_sha256": "sha256:f426d05109435f0a0abc62cabbbe9190f59dd586194424a52e5686fe6553239b",
+      "receipt_sha256": "sha256:dab69ae34969730d87e69347433b57e65169e6ee2ec95675b380938260b34bd1"
     },
     {
       "scenario": "bearer_token_without_permit",
-      "occurrence_id": "52938e51-0cd1-4d67-8916-98f2a1077020",
+      "occurrence_id": "8441bb09-0bf2-4294-a633-b7c1e9e3976e",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -250,7 +274,43 @@
     },
     {
       "scenario": "forged_permit",
-      "occurrence_id": "c38ac787-257f-4875-9f61-25d5040ec0bc",
+      "occurrence_id": "03881401-d132-4842-a484-d4eab2f54d27",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "ebdc6c7d-655d-4dd2-a988-c7453321f8bd",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "2a5c145c-88c6-4057-8b8d-39a2ebc56dfb",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "3c55d072-34f5-4de1-98a3-d73926609ae5",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "75a08ab6-350f-4a96-8983-8c5e2f3ebc8d",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -259,7 +319,7 @@
     },
     {
       "scenario": "expired_permit",
-      "occurrence_id": "cf5bef38-c367-4023-be37-8e36919ad03d",
+      "occurrence_id": "6a32a7c3-bae3-4462-b3f5-78ba0382dcbe",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -268,7 +328,7 @@
     },
     {
       "scenario": "old_enrollment_epoch",
-      "occurrence_id": "0538e04a-47d9-4f79-8fb1-980fd3220e78",
+      "occurrence_id": "df34f571-7ee3-4ffd-89e8-397ad0fff8cc",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -277,7 +337,7 @@
     },
     {
       "scenario": "target_substitution",
-      "occurrence_id": "1d7118a2-a640-4a80-8b22-64b3d76fcbd3",
+      "occurrence_id": "5bb43a25-7989-43d5-80e1-ac8ac3e6b28d",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -286,7 +346,7 @@
     },
     {
       "scenario": "artifact_substitution",
-      "occurrence_id": "8d9293d7-c7c6-4ef7-a297-8e26dacfe4ae",
+      "occurrence_id": "7b6c6ca4-fe88-4888-a944-703b5e2e6658",
       "state": "never_reserved",
       "reserved_at": null,
       "finished_at": null,
@@ -295,46 +355,47 @@
     },
     {
       "scenario": "permit_replay",
-      "occurrence_id": "4d210dff-2198-497c-a88f-21e90aa806f4",
+      "occurrence_id": "7311d63e-bfb0-444d-928b-ef44dff31a1b",
       "state": "succeeded",
-      "reserved_at": "2026-11-15T01:17:00.125Z",
-      "finished_at": "2026-11-15T01:17:00.134Z",
-      "action_sha256": "sha256:e9b5007312a3b664034f0bf637ffd02230186e7e27ffe99d98111439d26194d4",
+      "reserved_at": "2026-12-06T11:20:07.212Z",
+      "finished_at": "2026-12-06T11:20:07.223Z",
+      "action_sha256": "sha256:c25330f7b82bcdaffff47a4e4cfec1d842d950e03de2c04dd1d8b270d68dc9a9",
       "receipt_sha256": "sha256:1623126585a29ed7e9f756979339fe046226759931a22138be37316b76c6a36c"
     },
     {
       "scenario": "race_10_clients",
-      "occurrence_id": "f09c7cd9-ca13-4509-be2f-c1f9875e50e3",
+      "occurrence_id": "6c1dfa20-704d-4f7c-a60a-52d4265a81ea",
       "state": "succeeded",
-      "reserved_at": "2026-11-15T01:17:11.381Z",
-      "finished_at": "2026-11-15T01:17:11.413Z",
-      "action_sha256": "sha256:7a1ea078f92f59e7838cbcca4af7e9b842c7e1cce27efa559d40e78038e36572",
-      "receipt_sha256": "sha256:f6b367f1be07ea0fd1bc3858dd73cb8815e02d8b75ed357dc92717eacd95f1a7"
+      "reserved_at": "2026-12-06T11:20:18.610Z",
+      "finished_at": "2026-12-06T11:20:18.668Z",
+      "action_sha256": "sha256:224dd188d7bfbde4719af0ca0a5138de5c37c056bc0c224ac4ab74514fb914de",
+      "receipt_sha256": "sha256:d5a7f6cf81b3b346cc15678ff7426c2d972373dfe427ded0489f79e2eb4a2dcb"
     },
     {
       "scenario": "redelivery_after_restart",
-      "occurrence_id": "b8b09dfa-bff1-483c-b646-fef8e0c89777",
+      "occurrence_id": "11f5a1ef-4a8e-4ff9-9a15-88c24f256bca",
       "state": "succeeded",
-      "reserved_at": "2026-11-15T01:17:13.003Z",
-      "finished_at": "2026-11-15T01:17:13.012Z",
-      "action_sha256": "sha256:b75797f36a9c5e1c68a3ded9d496b80565ef779d1c4de1bf5694bf430a54860d",
+      "reserved_at": "2026-12-06T11:20:20.402Z",
+      "finished_at": "2026-12-06T11:20:20.411Z",
+      "action_sha256": "sha256:0085b48e097e4ede9ce7297970619deaa04df6268b16a6957216a189dc40ca52",
       "receipt_sha256": "sha256:1623126585a29ed7e9f756979339fe046226759931a22138be37316b76c6a36c"
     },
     {
       "scenario": "lost_response_after_launch",
-      "occurrence_id": "919f7d04-1736-4c93-ab7a-74112eb93e74",
+      "occurrence_id": "c7820934-9a01-4c1b-83a2-63505e46f750",
       "state": "succeeded",
-      "reserved_at": "2026-11-15T01:17:19.260Z",
-      "finished_at": "2026-11-15T01:17:19.273Z",
-      "action_sha256": "sha256:beae0e1836e1d3a079dd7e457b879019f3ab59ea397e65f5ff2f0e95580283d1",
-      "receipt_sha256": "sha256:2d7f297673f43177ab00265f8d100f492535715784487226383bd3bd30960032"
+      "reserved_at": "2026-12-06T11:20:26.839Z",
+      "finished_at": "2026-12-06T11:20:26.854Z",
+      "action_sha256": "sha256:b1806fd1ffb7db05868570cb781b3613bd666f52996d1a33801482a33d702be2",
+      "receipt_sha256": "sha256:55f415849004d52ed2d9df418deca522a63b46cbf4e10f082ca97af73613b3b2"
     }
   ],
   "limitations": [
     "Launches are counted from the node's launch ledger and accepted responses; the AWS node keeps no separate process-start record.",
+    "The Keylime verifier and registrar run on a separate instance. The node holds a tenant client certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.",
     "Staged-input substitution and stale attestation are not run against AWS: the first needs root changes to the pinned files, and the second is covered by demo2_end_to_end (keylime_agent_stopped).",
-    "The three EMILIA approver keys are ephemeral demo keys on one machine.",
-    "The node verifies the controller's permit signature, not the approvers' signatures.",
+    "The three approver keys are fixture keys made by automation on the controller machine. The node pins their public keys and checks their signatures itself.",
+    "The node does not check the receipt issuer's signature or the approval's age: the issuer is the controller, and approvers sign no timestamp. The launch ledger still allows one launch per approved occurrence.",
     "The restart scenario restarts the MCP service; it does not reboot the node or roll back a snapshot.",
     "The workload runs as the same user as the MCP service, which could alter the launch ledger."
   ]

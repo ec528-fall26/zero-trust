@@ -28,6 +28,8 @@ ssh "${ssh_args[@]}" "$ssh_user@$host" \
   'mkdir -p /tmp/ec528-mcp/src/keylime_mcp /tmp/ec528-mcp/config'
 scp "${ssh_args[@]}" "$repository/package.json" "$repository/package-lock.json" "$ssh_user@$host:/tmp/ec528-mcp/"
 scp "${ssh_args[@]}" \
+  "$repository/src/keylime_mcp/approval_check.mjs" \
+  "$repository/src/keylime_mcp/approver_roster.mjs" \
   "$repository/src/keylime_mcp/attest_and_deploy.mjs" \
   "$repository/src/keylime_mcp/bootstrap_tenant.mjs" \
   "$repository/src/keylime_mcp/config.mjs" \

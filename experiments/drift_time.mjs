@@ -178,6 +178,7 @@ async function main() {
         target: TARGET,
         agentId: AGENT_ID,
         permitVerifier: permits.verifier,
+        approvalVerifier: permits.approvalVerifier,
         launchLedger: new LaunchLedger(path.join(root, `ledger-${crypto.randomUUID()}`)),
         policyVersion: POLICY_VERSION,
         requiredOwnerUid: process.getuid(),
@@ -202,7 +203,7 @@ async function main() {
         },
       });
       return {
-        handler: (observed) => handler(observed, permits.sign(observed)),
+        handler: (observed) => handler(observed, ...permits.approved(observed)),
         runs: () => workloadRuns,
       };
     }

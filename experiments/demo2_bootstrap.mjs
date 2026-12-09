@@ -11,6 +11,7 @@ import {
   enrollmentRecordPath,
 } from '../src/controller/permit_signer.mjs';
 import { createDemoController } from '../src/demo/demo_controller.mjs';
+import { awsFixtureApprovers } from './approver_fixture.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputPath = path.resolve(process.argv[2] || path.join(repository, 'results', 'demo2-bootstrap.json'));
@@ -129,6 +130,8 @@ async function main() {
       manifest,
       stateDirectory: root,
       toolName: 'bootstrap_keylime_tenant',
+      // The node checks these approvers' signatures against the keys deploy.sh pinned.
+      fixtureApprovers: (await awsFixtureApprovers(repository)).entries,
       keylimeHandler: createKeylimeBootstrapHandler({
         permitSigner: await bootstrapPermitSignerFromEnvironment(repository, action.agent_uuid),
         endpoint,
@@ -160,7 +163,7 @@ async function main() {
       result: enrolled.last_response.body,
       limitations: [
         'swtpm is not a hardware root of trust.',
-        'The Keylime verifier, registrar, agent, swtpm and MCP run on the same instance in this demo. This proves the protocol flow, not independent attestation.',
+        'The Keylime verifier and registrar run on a separate instance; the agent, swtpm and MCP run on the node they check. The node holds a tenant certificate (to enroll itself and read its status), so a node with root could still ask the verifier to re-enroll it.',
         'The three demo signer keys are generated on one controller machine.',
         'This swtpm deployment has IMA runtime measurements but no measured-boot policy; measured boot requires a hardware TPM and a kernel UEFI event log.',
       ],
