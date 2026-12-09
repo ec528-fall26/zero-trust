@@ -31,6 +31,7 @@ import { promisify } from 'node:util';
 import { digest, startLocalNode } from './local_node.mjs';
 import { awsBackend } from './demo3_bridge.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
+import { renderStageTrace, useColor } from './stage_report.mjs';
 import { mailboxFromArguments } from '../src/controller/approval_mailbox.mjs';
 import {
   agentKind, profileArguments, requireCredential, resolveClaude, runAgent, runProbe, stageAgent,
@@ -296,6 +297,16 @@ async function main() {
       nono_version: await run(nono, ['--version']).catch(() => null),
       transcript_file: replayPath ? path.relative(repositoryRoot, replayPath) : path.relative(repositoryRoot, transcriptPath),
       human_approvals: approvals,
+      // What the agent asked for and what was approved, so a refusal can be
+      // explained in plain words (stage_report.mjs).
+      request: {
+        asked: transcript?.tool_input ? {
+          target: transcript.tool_input.target ?? null,
+          input_name: transcript.tool_input.input_name ?? null,
+          sha256: transcript.tool_input.sha256 ?? null,
+        } : null,
+        approved: { target: node.target, input_name: path.basename(node.inputPath), input_sha256: digest(node.input) },
+      },
       scenarios,
       timeline,
       limitations: [
@@ -311,7 +322,10 @@ async function main() {
     await writeJson(resultPath, result);
     for (const entry of scenarios) process.stdout.write(`  ${entry.passed ? 'pass' : 'FAIL'}  ${entry.name}\n`);
     process.stdout.write(`demo3-model-agent: ${result.status} (${path.relative(repositoryRoot, resultPath)})\n`);
-    if (customTask !== null) process.stdout.write(promptSummary(transcript, action, scenarios, refusal, declined));
+    if (customTask !== null) {
+      process.stdout.write(promptSummary(transcript, declined));
+      process.stdout.write(renderStageTrace(result, { color: useColor() }));
+    }
     if (!['pass', 'refused_safely', 'declined_safely'].includes(result.status)) process.exitCode = 1;
   } finally {
     await node.stop();
@@ -349,10 +363,9 @@ async function awsNode(root) {
 
 // What a person wants to see after trying a prompt: what went in, what the
 // agent asked for, and what the system then did.
-function promptSummary(transcript, action, scenarios, refusal, declined) {
+function promptSummary(transcript, declined) {
   const asked = transcript?.tool_input ?? transcript?.published_request ?? {};
   const said = transcript?.claude_code?.result ?? transcript?.response?.content?.find?.((c) => c.type === 'text')?.text;
-  const line = (name) => scenarios.find((entry) => entry.name === name)?.passed;
   return [
     '',
     '=== YOUR PROMPT ===', INSTRUCTION, '',
@@ -360,28 +373,8 @@ function promptSummary(transcript, action, scenarios, refusal, declined) {
     declined !== null ? (declined.submit_tool_rejections.length
       ? `it tried, but the submit tool refused: ${declined.submit_tool_rejections.join('; ')}`
       : 'nothing: it submitted no request') : `target ${asked.target ?? '?'}, input ${asked.input_name ?? '?'}`,
-    ...(said ? [`agent said: ${String(said).slice(0, 600)}`] : []), '',
-    '=== WHAT THE SYSTEM DID ===',
-    `sandbox kept the agent in:            ${line('sandbox_confinement_with_model_route') ? 'yes' : 'NO'}`,
-    ...(declined !== null ? [
-      `anything ran:                         ${declined.launches === 0 ? 'no, nothing ran' : 'YES'}`,
-      'approval steps:                       skipped, there was no request',
-      ...((transcript?.claude_code?.permission_denials ?? []).length
-        ? [`commands Claude Code's allowlist blocked: ${transcript.claude_code.permission_denials.map((d) => d.command || d.tool).join(' | ')}`] : []),
-      '',
-    ] : refusal !== null ? [
-      `watcher refused the request:          ${line('watcher_refused_request') ? 'yes' : 'NO'}`
-        + ` (${refusal.watcher_status?.state ?? 'no status'}, ${refusal.watcher_status?.reason ?? '?'})`,
-      `anything ran:                         ${refusal.launches === 0 ? 'no, nothing ran' : 'YES'}`,
-      'approval steps:                       skipped, there was nothing valid to approve',
-      '',
-    ] : [
-      `watcher rebuilt it from real files:   ${line('watcher_bound_trusted_material') ? 'yes' : 'no'} (input ${action?.input_sha256 ?? '?'})`,
-      `waited after one approval:            ${line('pending_after_one_approval') ? 'yes' : 'no'}`,
-      `ran exactly once after two approvals: ${line('model_request_launches_once') ? 'yes' : 'no'}`,
-      `replaying the approval was refused:   ${line('receipt_replay_refused') ? 'yes' : 'no'}`,
-      '',
-    ]),
+    ...(said ? [`agent said: ${String(said).slice(0, 600)}`] : []),
+    '',
   ].join('\n');
 }
 
