@@ -300,12 +300,12 @@ const STATUS = {
   partial: { name: 'Partly built',       color: '#c9a882' },
   pending: { name: 'Pending',            color: '#64748b' }
 };
-// Work the team pushed after demo-3 that is not merged yet. Each item that
-// comes from one of these branches says so in its panel.
+// Work the team pushed after demo-3. Each item that comes from one of these
+// branches says where it was built and whether it is in final-demo.
 const BRANCHES = {
-  bench:   { name: 'final/benchmarks', when: 'Dec 6' },
-  console: { name: 'mitch/approver-console', when: 'Dec 6' },
-  drift:   { name: 'kim/drift-time-fix', when: 'Dec 7' }
+  bench:   { name: 'final/benchmarks', when: 'Dec 6', merged: true },
+  console: { name: 'mitch/approver-console', when: 'Dec 6', merged: true },
+  drift:   { name: 'kim/drift-time-fix', when: 'Dec 7', merged: false }
 };
 
 // Every number below comes from a file in results/ (on demo-3, or on the team
@@ -1118,8 +1118,9 @@ function render(n) {
   headEl.innerHTML = crumbs(n) + '<h2>' + esc(n.name) + '</h2><div class="chips">' +
     '<span class="chip" style="color:' + tool.color + '">' + tool.name + '</span>' +
     '<span class="chip" style="color:' + st.color + '">' + st.name + '</span>' +
-    (n.branch ? '<span class="chip branch">On ' + esc(BRANCHES[n.branch].name) + '</span>' : '') + '</div>';
-  let h = n.branch ? '<p class="note">Pushed to the team branch ' + esc(BRANCHES[n.branch].name) + ' on ' + esc(BRANCHES[n.branch].when) + '. Not merged into demo-3 or final-demo yet.</p>' : '';
+    (n.branch ? '<span class="chip branch">' + (BRANCHES[n.branch].merged ? 'In final-demo' : 'On ' + esc(BRANCHES[n.branch].name)) + '</span>' : '') + '</div>';
+  let h = n.branch ? '<p class="note">Built on the team branch ' + esc(BRANCHES[n.branch].name) + ' on ' + esc(BRANCHES[n.branch].when) + '. '
+    + (BRANCHES[n.branch].merged ? 'Merged into final-demo and main.' : 'Not merged into final-demo yet.') + '</p>' : '';
   h += '<p>' + esc(n.summary) + '</p>';
   if (n.why) h += '<h3>Why it matters</h3><p>' + esc(n.why) + '</p>';
   if (n.facts) h += '<h3>Facts</h3><dl class="facts">' + n.facts.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>';
@@ -1148,7 +1149,7 @@ function renderOverview() {
     '<h3>The two machines</h3>' + kidList(places) +
     '<h3>Where we are</h3><dl class="facts"><dt style="color:#c9a882">From team branches</dt><dd>' + ALL.filter(n => n.branch).length + ' parts</dd><dt style="color:#3ddc97">Built and recorded</dt><dd>' + built + ' parts</dd><dt style="color:#c9a882">Partly built</dt><dd>' + partial + ' parts</dd><dt style="color:#94a3b8">Pending</dt><dd>' + pending + ' parts (wireframe in 3D)</dd></dl>' +
     '<h3>Colors</h3><div class="legend">' + Object.values(TOOLS).map(t => '<div><span class="dot" style="background:' + t.color + '"></span>' + t.name + '</div>').join('') + '</div>' +
-    '<p style="color:var(--muted);font-size:13px;margin-top:16px">Shapes: rounded blocks are main parts, diamonds open further, small gems are details, wireframes are not built yet. Numbers come from the result files in results/. Parts marked with a team branch were pushed after demo-3 (final/benchmarks, mitch/approver-console, kim/drift-time-fix, Dec 6 and 7) and are not merged yet. Pending items are the gaps the design document still lists for the final. Nothing on this page runs live.</p>';
+    '<p style="color:var(--muted);font-size:13px;margin-top:16px">Shapes: rounded blocks are main parts, diamonds open further, small gems are details, wireframes are not built yet. Numbers come from the result files in results/. Parts marked with a team branch were built after demo-3 (final/benchmarks and mitch/approver-console, Dec 6) and are merged into final-demo. Pending items are the gaps the design document still lists for the final. Nothing on this page runs live.</p>';
   bodyEl.scrollTop = 0;
 }
 
