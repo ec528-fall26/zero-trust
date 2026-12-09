@@ -1,4 +1,4 @@
-.PHONY: proof aws-runs check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
+.PHONY: proof aws-runs try-prompt check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
 
 # Prefer the project virtualenv (it has jsonschema) and fall back to python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -164,3 +164,11 @@ proof:
 # The runs recorded on AWS, with the commit each cites and its Git history.
 aws-runs:
 	python3 proof/aws_runs.py $(RUN)
+
+# Your own prompt, with Claude Code as the agent inside nono (EC528_CLAUDE_OAUTH_TOKEN
+# from `claude setup-token`).  Results go to build/prompt-tests/, never results/.
+#   make try-prompt PROMPT="compute the checksum of the approved payload"
+try-prompt: export EC528_PROMPT = $(PROMPT)
+try-prompt:
+	@test -n "$(PROMPT)" || { echo 'usage: make try-prompt PROMPT="..."'; exit 2; }
+	node experiments/demo3_model_agent.mjs --agent claude-code --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT"

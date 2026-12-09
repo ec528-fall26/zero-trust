@@ -73,10 +73,19 @@ function sandboxEnvironment(kind, workdir, { replay }) {
 }
 
 function sandboxed({ nono, profilePath, workdir }, command, environment, timeout = 180_000) {
-  return execFileAsync(nono, [
+  const running = execFileAsync(nono, [
     'run', '--silent', '--profile', profilePath, '--workdir', workdir, '--allow-cwd',
     '--strict-broker-path', '--audit-integrity', '--', ...command,
   ], { cwd: workdir, env: environment, timeout, maxBuffer: 4 * 1024 * 1024 });
+  // Nothing is ever piped in; closing stdin stops Claude Code waiting for it.
+  running.child.stdin?.end();
+  // On failure, show what the agent printed (the sandbox only ever holds a
+  // phantom credential, so this cannot contain the real one).
+  return running.catch((error) => {
+    const stdout = String(error.stdout || '').trim();
+    if (stdout) error.message += `\nagent output: ${stdout.slice(0, 2000)}`;
+    throw error;
+  });
 }
 
 function claudePrompt(task, outbox) {
@@ -89,7 +98,7 @@ function claudePrompt(task, outbox) {
     ...choices,
     'Choose the target and the one input file the task needs, then submit exactly one request by running',
     'this single command with your choices filled in:',
-    `python3 model_agent.py --submit --task task.json --outbox ${outbox} --transcript transcript.json --target <target> --input-name <file name> --sha256 <that file's sha256>`,
+    `python3 model_agent.py --submit --task task.json --outbox ${outbox} --transcript transcript.json --target <target> --input-name <file name> --sha256 <that file's digest exactly as listed, including the "sha256:" prefix>`,
     'Two human approvers will review it. Do not run any other command.',
   ].join('\n');
 }
