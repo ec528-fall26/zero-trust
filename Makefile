@@ -23,6 +23,7 @@ check:
 	node --check experiments/demo3_human_approval.mjs
 	node --check experiments/demo3_trials.mjs
 	node --check experiments/demo3_model_agent.mjs
+	node --check experiments/stage_report.mjs
 	node --check experiments/model_agent_runner.mjs
 	node --check experiments/demo3_summary.mjs
 	node --check experiments/bench/run.mjs

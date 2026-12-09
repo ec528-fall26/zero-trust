@@ -235,6 +235,7 @@ body.nopanel .dock { right: 150px; }
   </div>
   <button class="btn" id="b-quiz" type="button">Quiz</button>
   <button class="btn" id="b-hide" type="button" title="Hide or show the side panel">Panel</button>
+  <button class="btn" id="b-full" type="button" title="Fullscreen (F)">Fullscreen</button>
   <div class="seg" role="group" aria-label="Color by">
     <button type="button" id="v-tools" aria-pressed="true">Tools</button>
     <button type="button" id="v-status" aria-pressed="false">Status</button>
@@ -1410,6 +1411,18 @@ function setPanel(open) {
 }
 panelBtn.onclick = () => setPanel(!panelOpen);
 document.getElementById('b-hide').onclick = () => setPanel(!panelOpen);
+// Fullscreen for presenting.  Inside the dashboard the frame allows it too.
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+const fullButton = document.getElementById('b-full');
+fullButton.onclick = toggleFullscreen;
+if (!document.fullscreenEnabled) fullButton.hidden = true;
+document.addEventListener('fullscreenchange', () => {
+  fullButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  dispatchEvent(new Event('resize'));
+});
 document.getElementById('b-overview').onclick = () => { packet.visible = false; select('root'); };
 document.getElementById('b-tour').onclick = () => tourGo(0);
 document.getElementById('b-quiz').onclick = () => { select('root', { noPanel: true }); quizGo(0); };
@@ -1425,6 +1438,7 @@ document.getElementById('v-status').onclick = () => setMode('status');
 addEventListener('keydown', e => {
   if (e.target === qEl) return;
   if (e.key === '/') { e.preventDefault(); qEl.focus(); }
+  else if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFullscreen();
   else if (e.key === 'Escape') { toggleMenu(false); const n = BY_ID[current]; if (n.parent) select(n.parent.id); }
   else if (e.key === 'ArrowRight' && tourStep >= 0) tourGo(tourStep + 1);
   else if (e.key === 'ArrowLeft' && tourStep >= 0) tourGo(tourStep - 1);
