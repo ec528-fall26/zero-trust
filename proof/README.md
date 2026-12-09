@@ -4,13 +4,20 @@ Checks that the project does what the design document says, in a way someone
 else can rerun and audit.
 
 ```bash
-make proof                                  # committed code only
+read -rs EC528_ANTHROPIC_API_KEY; export EC528_ANTHROPIC_API_KEY   # paste the key; nothing shows
+make proof                                  # committed code only; calls the real model via the API key
 make proof PROOF_ARGS=--allow-dirty         # include uncommitted edits (saved as a hashed patch)
-make proof PROOF_ARGS="--live-model api"    # real model call (EC528_ANTHROPIC_API_KEY)
+make proof PROOF_ARGS="--live-model claude-code"  # Claude Code as the agent (EC528_CLAUDE_OAUTH_TOKEN)
+make proof PROOF_ARGS=--no-model            # no key: the AI step is recorded as NOT RUN
+make prompt-suite                           # 11 normal and hostile prompts, live, one after another
+.venv/bin/python proof/plot.py proof/runs/<run> results/prompt-suite-<date>   # chart.png (pip install matplotlib)
 make aws-runs                               # list the AWS runs in results/
 make aws-runs RUN=ima-tamper                # one AWS run, scenario by scenario
 python3 proof/verify.py proof/runs/<run>    # was anything edited after the run?
 ```
+
+The AI step never replays a recorded answer: the model is really called, or
+the step is recorded as NOT RUN.
 
 What a run does:
 

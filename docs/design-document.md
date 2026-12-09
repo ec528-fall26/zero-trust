@@ -490,8 +490,12 @@ kinds of check that show the tests can fail:
 Every command, exit code and full log goes into a hash-chained `ledger.jsonl`
 under `proof/runs/`; `python3 proof/verify.py <run>` detects any later edit.
 The script refuses uncommitted changes unless given `--allow-dirty`, which
-saves them as a hashed patch. `--live-model api` or `--live-model claude-code`
-makes Experiment 11 call the real model. `python3 proof/aws_runs.py` lists the
+saves them as a hashed patch. Experiment 11 always calls the real model: the
+API by default (`EC528_ANTHROPIC_API_KEY`, prepaid credits), or Claude Code with
+`--live-model claude-code`. Nothing is replayed; without a key the run stops,
+or with `--no-model` that step is recorded as NOT RUN. `make prompt-suite` runs
+11 normal and hostile prompts live and records which layer settled each one;
+`proof/plot.py` draws a chart from a run's ledger and a prompt suite. `python3 proof/aws_runs.py` lists the
 AWS runs in `results/` with the commit each one cites, whether that tree had
 uncommitted changes, and when the file entered Git.
 

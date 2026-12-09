@@ -3,7 +3,12 @@
 
     python3 proof/prove.py                 # committed code only (refuses a dirty tree)
     python3 proof/prove.py --allow-dirty   # include uncommitted edits, recorded as a hashed patch
-    python3 proof/prove.py --live-model    # call the real model (needs EC528_ANTHROPIC_API_KEY)
+    python3 proof/prove.py --live-model claude-code   # Claude Code as the agent (EC528_CLAUDE_OAUTH_TOKEN)
+    python3 proof/prove.py --no-model      # skip the AI step (recorded as NOT RUN)
+
+The AI step always calls the real model (by default the API, with
+EC528_ANTHROPIC_API_KEY). There is no replay of a recorded answer: either the
+model is really called, or the step is recorded as NOT RUN.
 
 What makes the evidence hard to fake:
   * It runs from a fresh clone of one commit, never from your working folder.
@@ -240,16 +245,12 @@ def host_steps(src, nono, run_dir, live_model):
 def system_steps(where, nono, live_model):
     """The approval -> node -> launch-once experiments, plus the model agent.
 
-    live_model: None (replay the recorded model answer through the same
-    sandbox and chain), "api" or "claude-code" (call the real model)."""
+    live_model: "api" or "claude-code" (the real model is called), or None
+    (--no-model: the step is recorded as NOT RUN; nothing is replayed)."""
     tag = "linux" if where.startswith("Linux") else "macos"
-    if live_model:
-        model_cmd = f"node experiments/demo3_model_agent.mjs --nono {nono} --agent {live_model}"
-        model_result = "demo3-model-agent" + ("-claude-code" if live_model == "claude-code" else "") + ".json"
-    else:
-        model_cmd = (f"node experiments/demo3_model_agent.mjs --nono {nono}"
-                     " --replay results/demo3-model-agent-transcript.json")
-        model_result = "demo3-model-agent-replay.json"
+    agent = live_model or "api"
+    model_cmd = f"node experiments/demo3_model_agent.mjs --nono {nono} --agent {agent}"
+    model_result = "demo3-model-agent" + ("-claude-code" if agent == "claude-code" else "") + ".json"
     return [
         dict(id=f"bridge-{tag}", layer="Node (runs it once)", where=where,
              title="Exactly-once launch for the approved action",
@@ -266,10 +267,10 @@ def system_steps(where, nono, live_model):
              cmd="node experiments/demo3_trials.mjs --trials 20 --latency-runs 50",
              parse=results_parser("demo3-trials.json")),
         dict(id=f"model-agent-{tag}", layer="Whole chain with an AI model", where=where, model=True,
-             title=("Real model asks for work from inside nono (live call)" if live_model
-                    else "Model agent inside nono (recorded model answer replayed, no API call)"),
+             title=f"Real model ({agent}) asks for work from inside nono (live call)",
+             skip_reason=None if live_model else "skipped with --no-model (no model was called)",
              claim="A model confined by nono can only ask; its request waits for two approvals, launches once, and cannot be replayed.",
-             cmd=model_cmd, network=bool(live_model),
+             cmd=model_cmd, network=True,
              parse=results_parser(model_result)),
     ]
 
@@ -381,11 +382,22 @@ def plain_summary(entries, root_hash):
     return "\n".join(lines) + "\n"
 
 
+def record_not_run(ledger, step, reason, run_dir):
+    """Record a step that did not run, with the reason, instead of a verdict."""
+    ledger.add({"type": "step", "id": step["id"], "layer": step["layer"], "where": step["where"],
+                "kind": step.get("kind", "experiment"), "title": step["title"], "claim": step["claim"],
+                "command": step["cmd"].replace(str(run_dir), "<run>").replace(str(ROOT), "<repo>").replace(str(Path.home()), "~"),
+                "verdict": "NOT RUN", "exit_code": None, "metrics": {"reason": reason}, "artifacts": {}})
+    print(f"  -  NOT RUN  {step['title']}  [{reason}]")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--allow-dirty", action="store_true", help="include uncommitted edits as a recorded patch")
-    ap.add_argument("--live-model", choices=["api", "claude-code"], default=None,
-                    help="call the real model: api (EC528_ANTHROPIC_API_KEY) or claude-code (EC528_CLAUDE_OAUTH_TOKEN)")
+    ap.add_argument("--live-model", choices=["api", "claude-code"], default="api",
+                    help="which real model to call: api (EC528_ANTHROPIC_API_KEY, default) or claude-code (EC528_CLAUDE_OAUTH_TOKEN)")
+    ap.add_argument("--no-model", action="store_true",
+                    help="do not call any model; the AI step is recorded as NOT RUN")
     ap.add_argument("--skip-linux", action="store_true", help="skip the Docker (Linux) steps")
     ap.add_argument("--nono", default=shutil.which("nono"), help="nono binary for macOS steps")
     ap.add_argument("--python", default=shutil.which("python3.12") or sys.executable,
@@ -393,6 +405,8 @@ def main():
     ap.add_argument("--nono-linux", default=str(PROOF / "bin" / "nono-linux"),
                     help="Linux nono binary mounted into Docker (see proof/README.md)")
     args = ap.parse_args()
+    if args.no_model:
+        args.live_model = None
 
     if str(ROOT).startswith(TEMP_PREFIXES):
         sys.exit("Run from a folder outside /tmp: nono allows temp folders by default, so its blocks would be meaningless there.")
@@ -400,8 +414,9 @@ def main():
         sys.exit("nono not found; install nono 0.79+ or pass --nono")
     key_var = {"api": "EC528_ANTHROPIC_API_KEY", "claude-code": "EC528_CLAUDE_OAUTH_TOKEN"}.get(args.live_model)
     if key_var and not os.environ.get(key_var):
-        sys.exit(f"--live-model {args.live_model} needs {key_var} in the environment "
-                 f"(read -rs {key_var}; export {key_var})")
+        sys.exit(f"The AI step calls the real model and needs {key_var}:\n"
+                 f"  read -rs {key_var}; export {key_var}\n"
+                 "(paste the key when it waits; nothing shows). Or pass --no-model to skip that step.")
 
     commit = sh(["git", "rev-parse", "HEAD"], cwd=ROOT)
     dirty_files = [l for l in sh(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT).splitlines()]
@@ -423,8 +438,10 @@ def main():
     print(f"Fresh copy of commit {commit[:12]} ...")
     sh(["git", "clone", "-q", "--no-local", str(ROOT), str(src)])
     sh(["git", "checkout", "-q", commit], cwd=src)
-    patch_text = sh(["git", "diff", "HEAD", "--binary"], cwd=ROOT) if dirty_files else ""
-    (run_dir / "uncommitted.patch").write_text(patch_text + ("\n" if patch_text else ""))
+    # Raw output: sh() strips whitespace, which can cut a diff's last context line.
+    patch_text = subprocess.run(["git", "diff", "HEAD", "--binary"], cwd=ROOT, capture_output=True,
+                                text=True, check=True).stdout if dirty_files else ""
+    (run_dir / "uncommitted.patch").write_text(patch_text)
     if patch_text:
         sh(["git", "apply", str(run_dir / "uncommitted.patch")], cwd=src)
 
@@ -464,11 +481,14 @@ def main():
                      "docker": tool_version(["docker", "--version"])},
         "proof_scripts_sha256": proof_scripts,
         "recorded_evidence": recorded,
-        "model": args.live_model or "replay",
+        "model": args.live_model or "not called (--no-model)",
     })
 
     print(f"\nOn this computer ({HOST}):")
     for step in host_steps(src, args.nono, run_dir, args.live_model):
+        if step.get("skip_reason"):
+            record_not_run(ledger, step, step["skip_reason"], run_dir)
+            continue
         run_step(step, src, run_dir, ledger)
 
     # On a Linux computer the host steps above already are the Linux run.
@@ -498,15 +518,13 @@ def main():
                                cwd=src, capture_output=True, text=True)
         landlock = probe.returncode == 0
         for step in linux_steps(args.live_model):
+            if step.get("skip_reason"):
+                record_not_run(ledger, step, step["skip_reason"], run_dir)
+                continue
             if step.get("model") and not landlock:
                 reason = (probe.stderr.strip().splitlines() or ["nono could not start"])[-1]
-                ledger.add({"type": "step", "id": step["id"], "layer": step["layer"], "where": step["where"],
-                            "kind": "experiment", "title": step["title"], "claim": step["claim"],
-                            "command": step["cmd"].replace(str(run_dir), "<run>").replace(str(ROOT), "<repo>").replace(str(Path.home()), "~"),
-                            "verdict": "NOT RUN", "exit_code": None,
-                            "metrics": {"reason": "needs a Linux kernel with Landlock (a Linux VM, not Docker Desktop): " + reason},
-                            "artifacts": {}})
-                print(f"  -  NOT RUN  {step['title']}  [needs a Linux VM with Landlock]")
+                record_not_run(ledger, step, "needs a Linux kernel with Landlock (a Linux VM, not Docker Desktop): " + reason,
+                        run_dir)
                 continue
             run_step(step, src, run_dir, ledger, docker_prefix=prefix)
 

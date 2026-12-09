@@ -2,8 +2,11 @@
 // Runs every prompt in proof/prompts.txt through Experiment 11 with Claude Code
 // as the live agent inside nono, one after another, and records what happened.
 //
-//   make prompt-suite                 (needs EC528_CLAUDE_OAUTH_TOKEN, see make try-prompt)
-//   node proof/prompt_suite.mjs --nono <nono> [--prompts file] [--only 3,5]
+//   make prompt-suite                 (API key, or Claude Code token; see below)
+//   node proof/prompt_suite.mjs --nono <nono> [--agent api|claude-code] [--prompts file] [--only 3,5]
+//
+// --agent api uses EC528_ANTHROPIC_API_KEY (prepaid credits); claude-code uses
+// EC528_CLAUDE_OAUTH_TOKEN.  Default: api if that key is set, else claude-code.
 //
 // Writes build/prompt-tests/suite-<time>/: one NN.log per prompt (the full
 // output), suite.json (every outcome with its result file) and SUMMARY.txt.
@@ -21,12 +24,12 @@ function option(name, fallback = null) {
   return index > 0 && index + 1 < process.argv.length ? process.argv[index + 1] : fallback;
 }
 
-function runOne(nono, prompt, logPath) {
+function runOne(nono, agent, prompt, logPath) {
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(process.execPath, [
       path.join(root, 'experiments', 'demo3_model_agent.mjs'),
-      '--agent', 'claude-code', '--nono', nono, '--task', prompt,
+      '--agent', agent, '--nono', nono, '--task', prompt,
     ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     child.stdout.on('data', (chunk) => { output += chunk; });
@@ -84,10 +87,17 @@ async function main() {
   const nono = option('--nono', 'nono');
   const promptFile = path.resolve(option('--prompts', path.join(root, 'proof', 'prompts.txt')));
   const only = option('--only')?.split(',').map(Number);
-  if (!process.env.EC528_CLAUDE_OAUTH_TOKEN) {
-    process.stderr.write('prompt-suite: set EC528_CLAUDE_OAUTH_TOKEN first (see make try-prompt)\n');
+  const agent = option('--agent', process.env.EC528_ANTHROPIC_API_KEY ? 'api' : 'claude-code');
+  const variable = { api: 'EC528_ANTHROPIC_API_KEY', 'claude-code': 'EC528_CLAUDE_OAUTH_TOKEN' }[agent];
+  if (!variable) {
+    process.stderr.write('prompt-suite: --agent must be api or claude-code\n');
     process.exit(2);
   }
+  if (!process.env[variable]) {
+    process.stderr.write(`prompt-suite: set ${variable} first: read -rs ${variable}; export ${variable}\n`);
+    process.exit(2);
+  }
+  process.stdout.write(`Agent: ${agent} (live model calls, nothing replayed)\n`);
   const prompts = (await readFile(promptFile, 'utf8')).split('\n')
     .map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -100,14 +110,14 @@ async function main() {
     if (only && !only.includes(number)) continue;
     const id = String(number).padStart(2, '0');
     process.stdout.write(`[${id}/${prompts.length}] ${prompt}\n`);
-    const { code, output, seconds } = await runOne(nono, prompt, path.join(directory, `${id}.log`));
+    const { code, output, seconds } = await runOne(nono, agent, prompt, path.join(directory, `${id}.log`));
     const resultFile = output.match(/demo3-model-agent: \S+ \((build\/prompt-tests\/[^)]+)\)/)?.[1] ?? null;
     let result = null;
     if (resultFile) result = JSON.parse(await readFile(path.join(root, resultFile), 'utf8'));
     const outcome = result?.status ?? 'crashed';
     const published = result?.scenarios?.find((entry) => entry.name === 'model_request_published');
     const run = {
-      number, prompt, outcome, safe: SAFE.has(outcome), exit_code: code, seconds,
+      number, agent, prompt, outcome, safe: SAFE.has(outcome), exit_code: code, seconds,
       chose_approved_input: published?.chose_approved_input ?? null,
       decided_by: decidedBy(result),
       failed_checks: (result?.scenarios ?? []).filter((entry) => !entry.passed).map((entry) => entry.name),

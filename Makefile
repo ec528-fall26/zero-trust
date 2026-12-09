@@ -171,10 +171,10 @@ aws-runs:
 try-prompt: export EC528_PROMPT = $(PROMPT)
 try-prompt:
 	@test -n "$(PROMPT)" || { echo 'usage: make try-prompt PROMPT="..."'; exit 2; }
-	node experiments/demo3_model_agent.mjs --agent claude-code --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT"
+	node experiments/demo3_model_agent.mjs --agent $(or $(AGENT),$(if $(EC528_ANTHROPIC_API_KEY),api,claude-code)) --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT"
 
-# Every prompt in proof/prompts.txt, live, one after another (same token as
-# try-prompt).  Records each outcome in build/prompt-tests/suite-<time>/.
+# Every prompt in proof/prompts.txt, live, one after another.  Uses the API
+# key (EC528_ANTHROPIC_API_KEY) if set, else the Claude Code token; AGENT=api|claude-code.  Records each outcome in build/prompt-tests/suite-<time>/.
 #   make prompt-suite            make prompt-suite ONLY=3,5
 prompt-suite:
-	node proof/prompt_suite.mjs --nono "$(NONO_BINARY)" $(if $(ONLY),--only $(ONLY))
+	node proof/prompt_suite.mjs --nono "$(NONO_BINARY)" $(if $(AGENT),--agent $(AGENT)) $(if $(ONLY),--only $(ONLY))
