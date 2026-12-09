@@ -79,8 +79,8 @@ async function writeResult(result) {
 // ---- local backend ---------------------------------------------------------
 
 export async function localBackend(workRoot) {
-  if (process.platform !== 'linux') {
-    throw new Error('local mode needs Linux for descriptor-bound execution');
+  if (!['linux', 'darwin'].includes(process.platform)) {
+    throw new Error('local mode needs Linux or macOS for descriptor-bound execution');
   }
   const node = await startLocalNode({ rootDirectory: workRoot });
   return {

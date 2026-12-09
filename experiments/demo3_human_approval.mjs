@@ -12,7 +12,6 @@
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -77,8 +76,12 @@ function fixturePerson(role) {
 }
 
 async function main() {
-  if (process.platform !== 'linux') throw new Error('needs Linux for descriptor-bound execution');
-  const workRoot = await mkdtemp(path.join(os.tmpdir(), 'ec528-human-approval-'));
+  if (!['linux', 'darwin'].includes(process.platform)) throw new Error('needs Linux or macOS for descriptor-bound execution');
+  // Under build/runs like the other experiments; macOS's temp folder path is too
+  // long for the node's Unix socket (104 bytes).
+  const runs = path.join(repositoryRoot, 'build', 'runs');
+  await mkdir(runs, { recursive: true, mode: 0o700 });
+  const workRoot = await mkdtemp(path.join(runs, 'human-approval-'));
   let node = null;
   const scenarios = [];
   const timeline = [];

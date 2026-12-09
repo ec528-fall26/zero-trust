@@ -87,7 +87,7 @@ async function profileFor(directories, extraArguments) {
 }
 
 async function main() {
-  if (process.platform !== 'linux') throw new Error('needs Linux');
+  if (!['linux', 'darwin'].includes(process.platform)) throw new Error('needs Linux or macOS');
   if (!replayPath) requireCredential(kind);
   const claude = kind === 'claude-code' && !replayPath ? await resolveClaude(option('--claude') || undefined) : null;
   const runs = path.join(repositoryRoot, 'build', 'runs');

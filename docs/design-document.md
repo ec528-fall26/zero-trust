@@ -97,7 +97,13 @@ flowchart LR
 
 Tested on macOS 26 (Darwin 25.1), Apple Silicon. Linux-only code paths were
 also tested in a `node:22-bookworm-slim` container, and Experiments 0–4 in an
-AlmaLinux 10 VM on Windows 11.
+AlmaLinux 10 VM on Windows 11. Experiments 8–11 run on both Linux and macOS:
+the local node starts the workload from the descriptors it verified, through
+`execve` of `/proc/self/fd/3` on Linux and through `/bin/sh` reading
+`/dev/fd/3` on macOS (which has no `/proc`). The AWS node always uses the
+Linux path. nono itself enforces with Seatbelt on macOS and Landlock on
+Linux; Docker Desktop's kernel has no Landlock, so the model agent cannot run
+in that container (use a Linux VM).
 
 **Windows: use a Linux VM, not WSL2.** Our nono profile sets
 `linux.af_unix_mediation = "pathname"`, which needs seccomp user notification.
@@ -267,7 +273,7 @@ SHA-256 digests, so no tokens or keys end up in Git.
 | Supports | "The checks fail closed." Covers receipt binding, replay, malformed input, FIFO and symlink handling, and stale or mismatched Keylime results. |
 | Command | `make ci PYTHON=.venv/bin/python` |
 | Expected runtime | about 2 minutes |
-| Expected output | Python `Ran 50 tests ... OK`; Node all 123 passing on Linux, with `fail 0`. The node-enforcement and fd tests need Linux and are skipped on macOS. |
+| Expected output | Python `Ran 57 tests ... OK`; Node all 162 passing on Linux, with `fail 0`. On macOS 139 pass and 23 node-enforcement and fd tests are skipped (they need Linux). |
 
 ### Experiment 1: nono confinement
 
@@ -354,9 +360,9 @@ automation in the result.
 | | |
 | --- | --- |
 | Supports | "A launch happens only for the exact action a 2-of-3 quorum approved, on the enrolled node it was approved for, at most once. Substituted artifacts, inputs and targets, stale attestation, forged, expired or old-epoch permits, replays, a 10-client race, a service restart and a lost response never produce an extra launch." |
-| Command | Local (Linux, no cloud): `make demo3-bridge` (writes `results/demo3-bridge.json`). AWS: deploy, `make fetch-token`, `make demo2-bootstrap`, `./infra/aws/prepare-demo.sh`, then `make demo3-bridge-aws` (writes `results/demo3-bridge-aws.json`; opens its own SSM tunnel). |
+| Command | Local (Linux or macOS, no cloud): `make demo3-bridge` (writes `results/demo3-bridge.json`). AWS: deploy, `make fetch-token`, `make demo2-bootstrap`, `./infra/aws/prepare-demo.sh`, then `make demo3-bridge-aws` (writes `results/demo3-bridge-aws.json`; opens its own SSM tunnel). |
 | Expected runtime | Local: under 30 seconds. AWS: about 2 minutes after deployment. |
-| Expected output | `"status": "pass"`. Local: 13 scenarios passing. AWS: 11 passing and 2 marked `not_run` (staged-input substitution and stale attestation, which need root changes on the node or are covered by Experiment 4). Every scenario's `launches` equals `expected_launches`, and `reconciliation` lists the node's ledger entry for each occurrence used. |
+| Expected output | `"status": "pass"`. Local: 14 scenarios passing. AWS: 11 passing and 2 marked `not_run` (staged-input substitution and stale attestation, which need root changes on the node or are covered by Experiment 4). Every scenario's `launches` equals `expected_launches`, and `reconciliation` lists the node's ledger entry for each occurrence used. |
 
 Launches are counted from process-start records the workload writes locally, and from the node's launch ledger on AWS. The lost-response scenario shows the at-most-once trade-off: the workload ran, the controller never learned the result, the receipt was burned as `effect_indeterminate`, and the ledger records `succeeded` for reconciliation.
 
@@ -384,7 +390,7 @@ pinned 2-of-3 policy with `distinct_humans: true`).
 | Supports | "Across repeated trials, no scenario produces an unauthorized or duplicate launch", and the cost of the gate. |
 | Command | Local: `make demo3-trials` (`TRIALS=20 LATENCY_RUNS=50` by default). AWS, after the Experiment 8 prerequisites: `make demo3-trials-aws TRIALS=5 LATENCY_RUNS=20`. |
 | Expected runtime | Local: under 1 minute. AWS: several minutes per trial (the restart scenario restarts the node service over Systems Manager). |
-| Expected output | `results/demo3-trials.json` with `"status": "pass"`; locally 260/260 scenario runs (13 scenarios x 20), `unauthorized_or_duplicate_launches: 0`, launches observed equal to launches expected (140), median/p95 latency for the gated path and the baseline, `workload_scaling` for 1 KB, 1 MB, 16 MB and 64 MB inputs, and `over_limit.passed: true`. |
+| Expected output | `results/demo3-trials.json` with `"status": "pass"`; locally 280/280 scenario runs (14 scenarios x 20), `unauthorized_or_duplicate_launches: 0`, launches observed equal to launches expected (140), median/p95 latency for the gated path and the baseline, `workload_scaling` for 1 KB, 1 MB, 16 MB and 64 MB inputs, and `over_limit.passed: true`. |
 
 Demo 2 ran each scenario once, and its node launched for anyone holding the MCP
 bearer token. Here the gated path is the EMILIA receipt gate, controller,
@@ -466,6 +472,28 @@ and there is no TPM or AWS server. `slow-keylime` simulates a 1.2-second status
 check with at most 8 at once. It is for finding and testing problems, not for
 reporting AWS performance. These tests do not replace the live model agent,
 human approval, real Keylime or AWS experiments.
+
+### Checking the claims in one command (`proof/`)
+
+`python3 proof/prove.py` runs every local experiment above from a fresh
+clone of the current commit, on macOS and (with Docker) in Linux, and adds two
+kinds of check that show the tests can fail:
+
+- **Controls.** The same five attacks (read the signing key, the receipt
+  store, the MCP token; forge an inbox reply; call the server) are run
+  without nono, where they must work, and inside nono, where they must be
+  blocked, while the allowed write to the outbox must still work.
+- **Planted bugs.** In a throwaway copy, replay protection is switched off and
+  the node is made to accept stale attestation; the matching experiment must
+  then fail.
+
+Every command, exit code and full log goes into a hash-chained `ledger.jsonl`
+under `proof/runs/`; `python3 proof/verify.py <run>` detects any later edit.
+The script refuses uncommitted changes unless given `--allow-dirty`, which
+saves them as a hashed patch. `--live-model api` or `--live-model claude-code`
+makes Experiment 11 call the real model. `python3 proof/aws_runs.py` lists the
+AWS runs in `results/` with the commit each one cites, whether that tree had
+uncommitted changes, and when the file entered Git.
 
 ## 5. Claims and limitations
 
