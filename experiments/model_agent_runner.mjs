@@ -168,6 +168,7 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
       claudeOutput = {
         result: content.filter((block) => block?.type === 'text').map((block) => String(block.text)).join('\n').slice(0, 2000) || null,
         model: declinedTranscript.response?.model ?? null,
+        stop_reason: declinedTranscript.response?.stop_reason ?? null,
         usage: declinedTranscript.response?.usage ?? null,
       };
     }
