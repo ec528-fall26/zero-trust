@@ -1,4 +1,4 @@
-.PHONY: check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
+.PHONY: proof aws-runs check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
 
 # Prefer the project virtualenv (it has jsonschema) and fall back to python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -155,3 +155,12 @@ ci: check test
 NONO_BINARY ?= $(shell command -v nono)
 demo3-local: ci integration-nono demo2-authorization drift-policy drift-time drift-revocation demo3-bridge demo3-human-approval-fixture demo3-trials
 	@echo "all local experiments passed; results are in results/"
+
+# Every local claim from a fresh clone of HEAD, with controls, planted bugs and a
+# hash-chained evidence folder in proof/runs/ (see proof/README.md).
+proof:
+	python3 proof/prove.py $(PROOF_ARGS)
+
+# The runs recorded on AWS, with the commit each cites and its Git history.
+aws-runs:
+	python3 proof/aws_runs.py $(RUN)
