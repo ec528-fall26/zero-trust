@@ -417,6 +417,11 @@ Resources:
 
             [Service]
             Environment="TCTI=swtpm:host=127.0.0.1,port=2321"
+            # swtpm keeps transient objects across client restarts and holds
+            # only three; an agent restarted after a crash or a relink then
+            # fails with TPM_RC_OBJECT_MEMORY (0x902).  Flush them first.  This
+            # leaves PCRs and persistent keys alone.
+            ExecStartPre=/usr/bin/env TPM2TOOLS_TCTI=swtpm:host=127.0.0.1,port=2321 /usr/bin/tpm2_flushcontext -t
             UNIT
             cat > /etc/systemd/system/keylime_agent.service.d/30-separate-verifier.conf <<UNIT
             [Service]
@@ -636,6 +641,10 @@ Resources:
                 print(json.dumps(result, separators=(",", ":")))
             except Exception as error:
                 print(f"bootstrap failed: {type(error).__name__}", file=sys.stderr)
+                # keylime_tenant's own reason (its last log lines), for the journal.
+                output = getattr(error, "stderr", None) or getattr(error, "stdout", None) or b""
+                for line in output.decode("utf-8", "replace").strip().splitlines()[-6:]:
+                    print(f"keylime_tenant: {line[:300]}", file=sys.stderr)
                 print('{"status":"refused"}')
                 raise SystemExit(1)
             BOOTSTRAP
