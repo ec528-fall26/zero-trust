@@ -6,6 +6,8 @@
 
 **Final:** [live presentation slides](slides/final-slides.pdf) · video presentation: VIDEO-LINK-TODO · [claims, commands and tolerances](docs/design-document.md#results-added-for-the-final)
 
+**Final:** [video presentation](slides/final-demo.mp4) (17 min) · [slides](slides/final-slides.pdf)
+
 **Demo 3:** [video](slides/demo-3.mp4) · [slides](slides/demo-3-slides.pdf) · [replay page](docs/demo3-replay.html)
 
 **Demo 2:** [silent end-to-end recording](slides/demo-2.mp4)
