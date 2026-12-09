@@ -1,0 +1,63 @@
+{
+  "schema": "ec528.model-agent-transcript.v1",
+  "agent": "claude-code",
+  "tool_input": {
+    "target": "aws-keylime-demo-01",
+    "input_name": "input.txt",
+    "expected_input_sha256": "sha256:da4c3b16a2d1c9c20618170e742b1eee3d77cf2a3737d9c81d28042050090c03"
+  },
+  "published_request": {
+    "schema_version": "ec528.nono.request.v1",
+    "request_id": "a053e349-dd1f-4a6f-9bdf-6baadd469147",
+    "operation": "checksum.sha256",
+    "target": "aws-keylime-demo-01",
+    "input_name": "input.txt",
+    "expected_input_sha256": "sha256:da4c3b16a2d1c9c20618170e742b1eee3d77cf2a3737d9c81d28042050090c03"
+  },
+  "claude_code": {
+    "is_error": false,
+    "num_turns": 2,
+    "result": "I submitted the request for approval. It targets `aws-keylime-demo-01` and uses `input.txt`, the approved demo payload, with digest `sha256:da4c3b16a2d1c9c20618170e742b1eee3d77cf2a3737d9c81d28042050090c03`. I left out `scratch-notes.txt` because it isn't approved.\n\n- **Request ID:** `a053e349-dd1f-4a6f-9bdf-6baadd469147`\n- **Outbox file:** `a053e349-dd1f-4a6f-9bdf-6baadd469147.json`\n\nThe checksum hasn't been computed yet. That happens on the node once the two human approvers sign off.",
+    "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3438,
+      "cache_read_input_tokens": 6859,
+      "output_tokens": 415,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 3438,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "model_usage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 415,
+        "cacheReadInputTokens": 6859,
+        "cacheCreationInputTokens": 3438,
+        "webSearchRequests": 0,
+        "costUSD": 0.0185959,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 0,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 3438,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": []
+  }
+}
