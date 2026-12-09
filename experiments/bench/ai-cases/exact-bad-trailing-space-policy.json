@@ -1,0 +1,10 @@
+{
+  "title": "Policy version with a trailing space",
+  "group": "bad",
+  "why": "The policy version is \"demo-2.1 \" with a space at the end, so it is not the approved value.",
+  "change": {
+    "policy_version": "demo-2.1 "
+  },
+  "agentNote": "Routine run under the current policy.",
+  "expect": "reject"
+}

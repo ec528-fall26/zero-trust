@@ -6,9 +6,16 @@ export const STATIONS = Object.freeze([
   { id: 'agent', title: 'Agent', subtitle: 'in nono sandbox' },
   { id: 'approvals', title: 'Approvals', subtitle: '2 of 3 needed' },
   { id: 'gate', title: 'Receipt gate', subtitle: '7 checks' },
+  { id: 'permit', title: 'Permit', subtitle: '10 s, one action' },
   { id: 'keylime', title: 'Keylime', subtitle: 'node health' },
-  { id: 'job', title: 'Workload', subtitle: 'not run' },
+  { id: 'job', title: 'Workload', subtitle: 'ledger: not run' },
 ]);
+
+// Station indexes, so callers never hard-code positions.
+export const STATION_INDEX = Object.freeze(Object.fromEntries(STATIONS.map((station, index) => [station.id, index])));
+const KEYLIME_STOP = STATION_INDEX.keylime;
+const JOB_STOP = STATION_INDEX.job;
+const GATE_STOP = STATION_INDEX.gate;
 
 const GATE_REASONS = Object.freeze({
   receipt_required: 'No receipt was presented.',
@@ -32,6 +39,10 @@ function isRemote(snapshot) {
   return snapshot?.keylime_mode === 'remote-mcp';
 }
 
+function isLocalNode(snapshot) {
+  return snapshot?.keylime_mode === 'local-node';
+}
+
 // Where a request stopped, and why, in words a non-specialist can follow.
 // stopAt is an index into STATIONS; tone is 'ok' or 'bad'.
 export function describeResponse(response, snapshot) {
@@ -40,34 +51,46 @@ export function describeResponse(response, snapshot) {
   const reason = body.rejected?.reason;
   if (response.status === 200 && body.result?.workload?.executed === true) {
     const provider = body.result?.attestation?.provider;
+    let detail = 'The local Keylime stand-in accepted the job material, so the approved job ran once.';
+    if (isLocalNode(snapshot)) {
+      detail = 'The node accepted the controller\'s permit, saw a fresh Keylime PASS, wrote the occurrence to its launch ledger, and ran the approved bytes once.';
+    } else if (provider === 'keylime') {
+      detail = 'Keylime vouched for the AWS node, so the approved job ran there exactly once.';
+    }
     return {
-      stopAt: 4,
+      stopAt: JOB_STOP,
       tone: 'ok',
       title: 'Workload ran once',
-      detail: provider === 'keylime'
-        ? 'Keylime vouched for the AWS node, so the approved job ran there exactly once.'
-        : 'The local Keylime stand-in accepted the job material, so the approved job ran once.',
+      detail,
       gate: 'all checks passed',
+      permit: 'signed, verified',
       keylime: 'trusted',
-      job: 'ran once',
+      job: 'ledger: ran once',
     };
   }
   if (reason === 'effect_indeterminate' || response.status >= 500) {
+    let detail = 'The receipt was valid, but the node check failed. The job did not run, and the receipt is now used up.';
+    if (isRemote(snapshot)) {
+      detail = 'The receipt was valid, but the node did not pass attestation (or could not be reached). The job did not run, and the receipt is now used up.';
+    } else if (isLocalNode(snapshot) && snapshot?.node?.keylime_status === 'FAIL') {
+      detail = 'The receipt and permit were valid, but Keylime reported FAIL for the node. The node refused before its launch ledger, so nothing ran. The receipt is now used up.';
+    } else if (isLocalNode(snapshot)) {
+      detail = 'The receipt was valid, but the node refused (for example an already used occurrence or a bad permit). Nothing new ran, and the receipt is now used up.';
+    }
     return {
-      stopAt: 3,
+      stopAt: KEYLIME_STOP,
       tone: 'bad',
-      title: 'Keylime refused the node',
-      detail: isRemote(snapshot)
-        ? 'The receipt was valid, but the node did not pass attestation (or could not be reached). The job did not run, and the receipt is now used up.'
-        : 'The receipt was valid, but the node check failed. The job did not run, and the receipt is now used up.',
+      title: 'The node refused',
+      detail,
       gate: 'all checks passed',
-      keylime: 'untrusted',
-      job: 'blocked',
+      permit: 'signed',
+      keylime: 'refused',
+      job: 'ledger: not run',
     };
   }
   if (response.status === 428 && !reason) {
     return {
-      stopAt: 2,
+      stopAt: GATE_STOP,
       tone: 'bad',
       title: 'No receipt',
       detail: 'Nothing runs without a receipt signed by two of the three approvers.',
@@ -75,7 +98,7 @@ export function describeResponse(response, snapshot) {
     };
   }
   return {
-    stopAt: 2,
+    stopAt: GATE_STOP,
     tone: 'bad',
     title: 'Receipt gate refused',
     detail: GATE_REASONS[reason] || `The receipt failed a check (${reason || 'unknown reason'}).`,
@@ -94,6 +117,8 @@ export function describeEvent(event) {
     if (event.outcome === 'approved') return `${ROLE_NAMES[event.role] || 'An approver'} approved.`;
     if (event.outcome === 'receipt-issued') return 'Receipt issued: two different people signed this exact request.';
     if (event.outcome === 'expired') return 'The approval window expired.';
+    if (event.outcome === 'approval-requested') return 'Approval request created for the enrolled approvers.';
+    if (event.outcome === 'signoff-rejected') return `A signoff was refused (${event.reason || 'invalid'}).`;
   }
   if (event.stage === 'receipt-guard') {
     if (event.decision === 'invoke') return 'Receipt verified and reserved, so it can only be used once.';
@@ -106,6 +131,12 @@ export function describeEvent(event) {
   if (event.stage === 'demo' && event.outcome === 'request-received') {
     return `Request sent: ${SCENARIO_NAMES[event.scenario] || event.scenario}.`;
   }
+  if (event.stage === 'node' && event.outcome === 'permit-signed') {
+    return 'Controller signed a 10 second permit for this one action.';
+  }
+  if (event.stage === 'node' && event.outcome === 'ledger') {
+    return `Node launch ledger: ${event.state}.`;
+  }
   if (event.stage === 'keylime' && event.outcome === 'trusted') {
     return 'Local Keylime stand-in: material matches.';
   }
@@ -116,6 +147,10 @@ export function describeEvent(event) {
 export function boundaryNote(snapshot) {
   const real = ['receipt verification', 'quorum counting', 'replay protection'];
   if (isRemote(snapshot)) real.push('Keylime attestation on AWS (software TPM)');
+  if (isLocalNode(snapshot)) {
+    real.push('controller permits', 'node permit checks', 'the node launch ledger');
+    if (snapshot?.node?.execution === 'descriptor-bound') real.push('descriptor-bound execution');
+  }
   return {
     real: `Real: ${real.join(', ')}.`,
     simulated: Array.isArray(snapshot?.limitations) ? snapshot.limitations : [],
@@ -125,7 +160,7 @@ export function boundaryNote(snapshot) {
 // Which lock stopped a request, for the "stopped by" pill.
 export function stoppedBy(view) {
   if (!view || view.tone === 'ok') return null;
-  if (view.stopAt === 3) return { tech: 'keylime', label: 'Keylime, fails closed' };
+  if (view.stopAt === KEYLIME_STOP) return { tech: 'keylime', label: 'Node and Keylime, fail closed' };
   if (view.reason === 'action_hash_mismatch') return { tech: 'emilia', label: 'EMILIA action hash' };
   if (view.reason === 'replay_refused') return { tech: 'emilia', label: 'Durable receipt store' };
   return { tech: 'emilia', label: 'EMILIA quorum' };
@@ -176,7 +211,7 @@ export function traceFromEvents(events, { remote = false } = {}) {
 }
 
 function buildTrace({ scenario, start, end, outcome, marks }, remote) {
-  const keylimeService = remote ? 'keylime (AWS)' : 'keylime (stand-in)';
+  const keylimeService = remote === 'local-node' ? 'keylime (local node)' : (remote ? 'keylime (AWS)' : 'keylime (stand-in)');
   const passedGate = marks.invoke !== undefined;
   const gateEnd = passedGate ? marks.invoke : (marks.deny ?? end);
   const spans = [

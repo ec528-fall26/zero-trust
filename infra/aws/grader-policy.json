@@ -1,0 +1,74 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WhoAmIAndFindTheStack",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeInstances",
+        "ssm:DescribeInstanceInformation"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadOnlyTheDemoStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeStacks",
+      "Resource": "arn:aws:cloudformation:us-east-2:ACCOUNT_ID:stack/ec528-zero-trust-*/*"
+    },
+    {
+      "Sid": "RunCommandsOnlyOnTheDemoInstances",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:us-east-2:ACCOUNT_ID:instance/*",
+      "Condition": {
+        "StringLike": { "ssm:resourceTag/aws:cloudformation:stack-name": "ec528-zero-trust-*" }
+      }
+    },
+    {
+      "Sid": "OnlyTheShellScriptDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:us-east-2::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "PortForwardOnlyToTheDemoInstances",
+      "Effect": "Allow",
+      "Action": "ssm:StartSession",
+      "Resource": "arn:aws:ec2:us-east-2:ACCOUNT_ID:instance/*",
+      "Condition": {
+        "StringLike": { "ssm:resourceTag/aws:cloudformation:stack-name": "ec528-zero-trust-*" }
+      }
+    },
+    {
+      "Sid": "OnlyThePortForwardDocument",
+      "Effect": "Allow",
+      "Action": "ssm:StartSession",
+      "Resource": "arn:aws:ssm:us-east-2::document/AWS-StartPortForwardingSession"
+    },
+    {
+      "Sid": "OwnSessionsAndCommandResults",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:TerminateSession",
+        "ssm:ResumeSession",
+        "ssm:GetCommandInvocation",
+        "ssm:ListCommands",
+        "ssm:ListCommandInvocations"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AuditTrailReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "cloudtrail:LookupEvents",
+        "ssm:DescribeSessions"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

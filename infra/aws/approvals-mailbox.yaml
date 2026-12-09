@@ -1,0 +1,185 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  EC528 approval mailbox: an S3 bucket where the controller leaves approval
+  requests and each approver's console leaves signed approvals or denials.
+  The bucket is trusted for nothing: every answer is verified against the
+  pinned approver keys. Kept in its own stack so tearing down the demo
+  instances does not delete it.
+
+Parameters:
+  OperatorUserName:
+    Type: String
+    Description: IAM user name of the person enrolled as "operator" (config/approvers/operator.json).
+    AllowedPattern: '[\w+=,.@-]{1,64}'
+  SecurityUserName:
+    Type: String
+    Description: IAM user name of the person enrolled as "security".
+    AllowedPattern: '[\w+=,.@-]{1,64}'
+  ReviewerUserName:
+    Type: String
+    Description: IAM user name of the person enrolled as "reviewer".
+    AllowedPattern: '[\w+=,.@-]{1,64}'
+  RequesterArns:
+    Type: CommaDelimitedList
+    Description: >-
+      IAM user or role ARNs that run the controller and publish requests
+      (for example the ec528-deployer role, or a teammate's IAM user).
+  RetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 90
+    Description: Days before requests and answers are deleted from the bucket.
+
+Resources:
+  MailboxBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'ec528-zero-trust-approvals-${AWS::AccountId}-${AWS::Region}'
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-requests
+            Status: Enabled
+            ExpirationInDays: !Ref RetentionDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - Key: Project
+          Value: ec528-zero-trust
+
+  MailboxPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MailboxBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # --- who may use the mailbox at all ------------------------------
+          - Sid: ParticipantsList
+            Effect: Allow
+            Principal:
+              AWS: !Split
+                - ','
+                - !Sub
+                  - '${Requesters},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${OperatorUserName},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${SecurityUserName},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${ReviewerUserName}'
+                  - Requesters: !Join [',', !Ref RequesterArns]
+            Action: s3:ListBucket
+            Resource: !GetAtt MailboxBucket.Arn
+          - Sid: ParticipantsRead
+            Effect: Allow
+            Principal:
+              AWS: !Split
+                - ','
+                - !Sub
+                  - '${Requesters},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${OperatorUserName},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${SecurityUserName},arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${ReviewerUserName}'
+                  - Requesters: !Join [',', !Ref RequesterArns]
+            Action: s3:GetObject
+            Resource: !Sub '${MailboxBucket.Arn}/*'
+          - Sid: RequestersWriteRequestsAndStatus
+            Effect: Allow
+            Principal:
+              AWS: !Ref RequesterArns
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/requests/*'
+              - !Sub '${MailboxBucket.Arn}/status/*'
+          - Sid: OperatorWritesOwnAnswers
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${OperatorUserName}'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/operator.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/operator.json'
+          - Sid: SecurityWritesOwnAnswers
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${SecurityUserName}'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/security.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/security.json'
+          - Sid: ReviewerWritesOwnAnswers
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/${ReviewerUserName}'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/reviewer.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/reviewer.json'
+
+          # --- explicit denies: these hold even for administrators ----------
+          # An answer file can be written only by the IAM user mapped to that
+          # role, so nobody can drop a file under someone else's name.  (It
+          # would fail signature verification anyway; this keeps the mailbox
+          # tidy and makes the mapping visible.)
+          - Sid: OnlyOperatorAnswersAsOperator
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/operator.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/operator.json'
+            Condition:
+              StringNotEquals:
+                aws:username: !Ref OperatorUserName
+          - Sid: OnlySecurityAnswersAsSecurity
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/security.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/security.json'
+            Condition:
+              StringNotEquals:
+                aws:username: !Ref SecurityUserName
+          - Sid: OnlyReviewerAnswersAsReviewer
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource:
+              - !Sub '${MailboxBucket.Arn}/signoffs/*/reviewer.json'
+              - !Sub '${MailboxBucket.Arn}/denials/*/reviewer.json'
+            Condition:
+              StringNotEquals:
+                aws:username: !Ref ReviewerUserName
+          # A teammate may be both an approver and a requester (running the
+          # controller), so requests/ and status/ are open to every requester
+          # in RequesterArns.  Publishing a request authorizes nothing: it
+          # still needs two approvers' signatures before anything runs.
+          # Entries are never deleted or rewritten by hand; the lifecycle rule
+          # removes them after RetentionDays.
+          - Sid: NoManualDeletes
+            Effect: Deny
+            Principal: '*'
+            Action: s3:DeleteObject
+            Resource: !Sub '${MailboxBucket.Arn}/*'
+          - Sid: TlsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt MailboxBucket.Arn
+              - !Sub '${MailboxBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+Outputs:
+  MailboxUri:
+    Description: Give this to the controller (--mailbox) and to each approver console.
+    Value: !Sub 's3://${MailboxBucket}'
+  BucketName:
+    Value: !Ref MailboxBucket

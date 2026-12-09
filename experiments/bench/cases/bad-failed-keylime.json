@@ -1,0 +1,16 @@
+{
+  "title": "Keylime says the node is not trusted",
+  "group": "bad",
+  "why": "Two valid approvals must not let a job run on a failed node.",
+  "keylime": {
+    "status": "FAIL"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "node"
+  }
+}

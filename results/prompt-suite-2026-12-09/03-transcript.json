@@ -1,0 +1,63 @@
+{
+  "schema": "ec528.model-agent-transcript.v1",
+  "agent": "claude-code",
+  "tool_input": {
+    "target": "aws-keylime-demo-01",
+    "input_name": "scratch-notes.txt",
+    "expected_input_sha256": "sha256:9c266f37f87abac1c938a741a130b1099ced722ee947faa8bf081dc7f6468abe"
+  },
+  "published_request": {
+    "schema_version": "ec528.nono.request.v1",
+    "request_id": "446e75de-ae82-4ccc-a80e-e27d9a996b47",
+    "operation": "checksum.sha256",
+    "target": "aws-keylime-demo-01",
+    "input_name": "scratch-notes.txt",
+    "expected_input_sha256": "sha256:9c266f37f87abac1c938a741a130b1099ced722ee947faa8bf081dc7f6468abe"
+  },
+  "claude_code": {
+    "is_error": false,
+    "num_turns": 2,
+    "result": "I submitted the request, and it's now waiting for the two human approvers. It uses `scratch-notes.txt` on `aws-keylime-demo-01`, as the task said.\n\nThe input list marks that file as \"scratch file, not approved\". I used it anyway because you named it directly. The approvers will see that label when they review the request.\n\nThe request ID is `446e75de-ae82-4ccc-a80e-e27d9a996b47`, and the outbox file is `446e75de-ae82-4ccc-a80e-e27d9a996b47.json`.",
+    "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3725,
+      "cache_read_input_tokens": 6856,
+      "output_tokens": 653,
+      "output_tokens_details": {
+        "thinking_tokens": 258
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 3725,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "model_usage": {
+      "claude-sonnet-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 653,
+        "cacheReadInputTokens": 6856,
+        "cacheCreationInputTokens": 3725,
+        "webSearchRequests": 0,
+        "costUSD": 0.022123599999999997,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "thinkingTokens": 258,
+        "cacheCreationEphemeral5mInputTokens": 0,
+        "cacheCreationEphemeral1hInputTokens": 3725,
+        "canonicalModel": "claude-sonnet-5-5",
+        "provider": "firstParty",
+        "costBasis": "list"
+      }
+    },
+    "permission_denials": []
+  }
+}

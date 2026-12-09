@@ -1,0 +1,18 @@
+{
+  "title": "EMILIA alone",
+  "question": "How many receipts can EMILIA check per minute, and does it slow down with more requests at once?",
+  "type": "load",
+  "system": "emilia",
+  "levels": [
+    1,
+    5,
+    10,
+    20,
+    40,
+    80
+  ],
+  "batches": 5,
+  "minimumRequests": 50,
+  "timeLimitSeconds": 20,
+  "requiredSuccessPercent": 95
+}

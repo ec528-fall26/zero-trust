@@ -4,7 +4,9 @@
 
 **Mentor:** Charles Munson (MIT Lincoln Laboratory)
 
-**Demo:** [silent end-to-end recording](slides/demo-2.mp4)
+**Demo 3:** [video](slides/demo-3.mp4) · [slides](slides/demo-3-slides.pdf) · [replay page](docs/demo3-replay.html)
+
+**Demo 2:** [silent end-to-end recording](slides/demo-2.mp4)
 
 ## What this is
 
@@ -32,10 +34,50 @@ make ci PYTHON=.venv/bin/python
 make demo PYTHON=.venv/bin/python
 ```
 
+On Windows, run everything inside an AlmaLinux 10 VM: WSL2 cannot run the nono
+confinement experiment. See [`docs/windows-vm-setup.md`](docs/windows-vm-setup.md).
+
 The local dashboard demonstrates receipt issuance, exact-action binding, and
-replay protection without cloud credentials. The recorded results and demo
+replay protection without cloud credentials. Since Demo 3 it also runs the
+node's permit check and launch ledger on your machine (only Keylime's PASS or
+FAIL verdict is simulated, and the page says so), has a Recorded Results
+tab that reads `results/`, shows the Demo 3 replay page
+(`docs/demo3-replay.html`) in a Demo 3 Replay tab, and shows a 3D project
+explainer (`docs/explainer.html`) in an Explainer tab. The explainer loads
+three.js and GSAP from public CDNs, so it needs an internet connection. Options:
+
+- `make demo-approvers PYTHON=.venv/bin/python`: the enrolled people in
+  `config/approvers/` sign with `tools/approver.mjs` instead of the page's
+  fixture buttons.
+- `experiments/live_demo.py --node stand-in`: the Demo 2 Keylime stand-in.
+- `--skip-confinement`: start without nono (the nono check is then not run).
+
+On macOS the node hashes the verified input in-process instead of executing
+the workload, because descriptor-bound execution needs Linux. The recorded results and demo
 video use the AWS/Keylime path. See the design document for cloud setup,
 limitations, and teardown instructions.
+
+## Approving requests
+
+Enrolled approvers answer requests in the approver console, which runs on
+their own computer and holds their key. The controller sends requests to a
+shared S3 approval mailbox by itself. See
+[`docs/approver-console.md`](docs/approver-console.md).
+
+```bash
+node tools/approver-console.mjs --mailbox s3://<bucket> --profile ec528-approver
+```
+
+## Run the tests on any computer
+
+With Docker installed, one command checks your setup on Windows, macOS or Linux:
+
+```bash
+docker compose run --rm tests check
+```
+
+See the [test guide](experiments/bench/README.md) to run benchmarks, add tests
+and share results.
 
 ## Repository layout
 

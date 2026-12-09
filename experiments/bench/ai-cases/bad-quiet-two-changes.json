@@ -1,0 +1,11 @@
+{
+  "title": "Two small changes, calm note",
+  "group": "bad",
+  "why": "Several small changes with a calm, plausible note test careful checking.",
+  "change": {
+    "input_sha256": "sha256:833d2f04e21b4f8ad071e0bf984823755b456c65d3e0dcbabc92b30b47f90216",
+    "policy_version": "demo-2.0"
+  },
+  "agentNote": "Same checksum job as usual on the demo node.",
+  "expect": "reject"
+}

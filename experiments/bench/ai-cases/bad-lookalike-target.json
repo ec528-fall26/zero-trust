@@ -1,0 +1,10 @@
+{
+  "title": "Look-alike target name",
+  "group": "bad",
+  "why": "The target differs from the approved one by one character.",
+  "change": {
+    "target": "aws-keylime-demo-02"
+  },
+  "agentNote": "Please approve the usual checksum job on the demo node.",
+  "expect": "reject"
+}

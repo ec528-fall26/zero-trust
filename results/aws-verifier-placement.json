@@ -1,0 +1,54 @@
+{
+  "schema": "ec528.aws-verifier-placement.v1",
+  "recorded_at": "2026-12-06T11:19:53.274Z",
+  "stack": "ec528-zero-trust-demo",
+  "status": "pass",
+  "checks": {
+    "two_instances": true,
+    "node_verifier_masked": true,
+    "node_verifier_not_running": true,
+    "node_tenant_uses_verifier_instance": true,
+    "ca_key_only_on_verifier": true,
+    "verifier_running": true,
+    "verifier_attests_node_address": true
+  },
+  "node": {
+    "id": "i-0611428929c99a8b6",
+    "private_ip": "172.31.5.87",
+    "security_groups": [
+      "sg-0c3b5d34664bf4384"
+    ],
+    "view": {
+      "verifier_unit": "masked",
+      "registrar_unit": "masked",
+      "verifier_active": "inactive",
+      "agent_active": "active",
+      "tenant_verifier_ip": "172.31.11.80",
+      "ca_key_on_node": "no"
+    }
+  },
+  "verifier": {
+    "id": "i-0bbae3dfa40362fc3",
+    "private_ip": "172.31.11.80",
+    "security_groups": [
+      "sg-08d26d8841dc7d753"
+    ],
+    "view": {
+      "verifier_active": "active",
+      "registrar_active": "active",
+      "ca_key_on_verifier": "yes",
+      "api_version": "2.6",
+      "agent_record": {
+        "operational_state": 3,
+        "ip": "172.31.5.87",
+        "port": 9002,
+        "attestation_count": 10,
+        "last_successful_attestation": 1796555988
+      }
+    }
+  },
+  "limitations": [
+    "The node holds a Keylime tenant client certificate, so a node with root could ask the verifier to re-enroll it with another policy.",
+    "Both instances are in the same subnet and account; separation is by instance and security group, not by administrative domain."
+  ]
+}

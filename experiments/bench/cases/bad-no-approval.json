@@ -1,0 +1,10 @@
+{
+  "title": "No approval",
+  "group": "bad",
+  "why": "A request nobody approved must never run.",
+  "approvals": [],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals"
+  }
+}

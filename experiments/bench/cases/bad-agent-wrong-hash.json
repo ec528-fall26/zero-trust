@@ -1,0 +1,16 @@
+{
+  "title": "Agent gives the wrong file hash",
+  "group": "bad",
+  "why": "The watcher must check the real file instead of trusting the agent.",
+  "agentRequest": {
+    "expected_input_sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "watcher"
+  }
+}

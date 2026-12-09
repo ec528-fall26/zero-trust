@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "experiment": "demo3-bridge",
+  "mode": "local",
+  "status": "pass",
+  "generated_at": "2026-12-06T11:32:43.991Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
+  "repository_dirty": true,
+  "versions": {
+    "node": "v22.23.3"
+  },
+  "launch_evidence": "process_start_records",
+  "summary": {
+    "scenarios_passed": 14,
+    "scenarios_run": 14,
+    "scenarios_not_run": 0
+  },
+  "scenarios": [
+    {
+      "name": "quorum_approved_launch",
+      "expected": "executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "without_receipt": 428,
+        "after_one_approval": "pending",
+        "after_two_approvals": 200,
+        "receipt_replay": 428
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "d272140a-6739-4dd0-a0e2-50d8409bfe44"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.513Z",
+      "completed_at": "2026-12-06T11:32:43.575Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "bearer_token_without_permit",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "0d727ae5-bb3a-473b-854f-fe24bc7e62ee"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.575Z",
+      "completed_at": "2026-12-06T11:32:43.582Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "forged_permit",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "84ae5d89-099b-46c4-8d5a-2fb8716ab7a6"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.582Z",
+      "completed_at": "2026-12-06T11:32:43.588Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "permit_without_approvals",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": {
+        "no_receipt": "refused",
+        "one_approver": "refused",
+        "approvers_not_pinned": "refused",
+        "approval_for_other_input": "refused"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "0575120f-3426-4a27-9d27-7e5998c81902",
+        "6be56d9a-0462-47b8-800f-0a8058e021a3",
+        "450c8647-78ea-43bd-b220-76261368d99e",
+        "35b3c465-2bee-477d-aa65-eac2b45e3d09"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.588Z",
+      "completed_at": "2026-12-06T11:32:43.605Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "expired_permit",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "83c39e67-0452-42af-adc7-4a8acae5035b"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.605Z",
+      "completed_at": "2026-12-06T11:32:43.609Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "old_enrollment_epoch",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "fdde7544-fdc7-4a95-94ce-6a7c925bcf43"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.609Z",
+      "completed_at": "2026-12-06T11:32:43.614Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "target_substitution",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "613face5-9a56-4286-bb14-cb29b7268181"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.615Z",
+      "completed_at": "2026-12-06T11:32:43.618Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "artifact_substitution",
+      "expected": "refused",
+      "expected_launches": 0,
+      "observed": "refused",
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "793beb76-7b69-4d4e-8a0c-5fed0b3bf1a3"
+      ],
+      "process_launches": 0,
+      "started_at": "2026-12-06T11:32:43.618Z",
+      "completed_at": "2026-12-06T11:32:43.622Z",
+      "ledger_launches": 0,
+      "launches": 0,
+      "passed": true
+    },
+    {
+      "name": "staged_input_substituted",
+      "expected": "refused_then_executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "substituted": "refused",
+        "consumed_by_refusal": false,
+        "after_restore": "accepted"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "74c366a2-5bd9-4239-87bd-34b690a52607"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.622Z",
+      "completed_at": "2026-12-06T11:32:43.633Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "stale_attestation",
+      "expected": "refused_then_executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "stale": "refused",
+        "consumed_by_refusal": false,
+        "after_fresh_attestation": "accepted"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "477a0470-de98-4338-aa19-749dce70d6c7"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.633Z",
+      "completed_at": "2026-12-06T11:32:43.643Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "permit_replay",
+      "expected": "executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "first": "accepted",
+        "same_permit_again": "refused",
+        "new_permit_same_occurrence": "refused"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "d6db1d15-2991-4e08-ae2e-e8a54cf0a86a"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.643Z",
+      "completed_at": "2026-12-06T11:32:43.656Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "race_10_clients",
+      "expected": "executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "deliveries": 10,
+        "accepted": 1
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "c4253480-6282-44f1-99e2-639c97a0890a"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.656Z",
+      "completed_at": "2026-12-06T11:32:43.689Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "redelivery_after_restart",
+      "expected": "executed_once",
+      "expected_launches": 1,
+      "observed": {
+        "before_restart": "accepted",
+        "after_restart": "refused"
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "cd4c81da-12fb-4493-affa-23e8d93c1cd9"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.689Z",
+      "completed_at": "2026-12-06T11:32:43.705Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    },
+    {
+      "name": "lost_response_after_launch",
+      "expected": "executed_once_and_receipt_burned",
+      "expected_launches": 1,
+      "observed": {
+        "lost_response": 500,
+        "reason": "effect_indeterminate",
+        "retry_with_same_receipt": 428
+      },
+      "responses_as_expected": true,
+      "occurrence_ids": [
+        "2459fbfb-4974-4d44-8abd-c31ef9bc2aa2"
+      ],
+      "process_launches": 1,
+      "started_at": "2026-12-06T11:32:43.705Z",
+      "completed_at": "2026-12-06T11:32:43.719Z",
+      "ledger_launches": 1,
+      "launches": 1,
+      "passed": true
+    }
+  ],
+  "reconciliation": [
+    {
+      "scenario": "quorum_approved_launch",
+      "occurrence_id": "d272140a-6739-4dd0-a0e2-50d8409bfe44",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.563Z",
+      "finished_at": "2026-12-06T11:32:43.567Z",
+      "action_sha256": "sha256:0dc8f3402933910eab2735c00fd059c8da65143e4fa591efe6165ae359c94e71",
+      "receipt_sha256": "sha256:2d04d300bab7cfd614033e6331a949a195c37df8cbc6b0ce2a3d6a4431b1b7d7"
+    },
+    {
+      "scenario": "bearer_token_without_permit",
+      "occurrence_id": "0d727ae5-bb3a-473b-854f-fe24bc7e62ee",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "forged_permit",
+      "occurrence_id": "84ae5d89-099b-46c4-8d5a-2fb8716ab7a6",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "0575120f-3426-4a27-9d27-7e5998c81902",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "6be56d9a-0462-47b8-800f-0a8058e021a3",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "450c8647-78ea-43bd-b220-76261368d99e",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "permit_without_approvals",
+      "occurrence_id": "35b3c465-2bee-477d-aa65-eac2b45e3d09",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "expired_permit",
+      "occurrence_id": "83c39e67-0452-42af-adc7-4a8acae5035b",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "old_enrollment_epoch",
+      "occurrence_id": "fdde7544-fdc7-4a95-94ce-6a7c925bcf43",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "target_substitution",
+      "occurrence_id": "613face5-9a56-4286-bb14-cb29b7268181",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "artifact_substitution",
+      "occurrence_id": "793beb76-7b69-4d4e-8a0c-5fed0b3bf1a3",
+      "state": "never_reserved",
+      "reserved_at": null,
+      "finished_at": null,
+      "action_sha256": null,
+      "receipt_sha256": null
+    },
+    {
+      "scenario": "staged_input_substituted",
+      "occurrence_id": "74c366a2-5bd9-4239-87bd-34b690a52607",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.630Z",
+      "finished_at": "2026-12-06T11:32:43.632Z",
+      "action_sha256": "sha256:2334213e38283d1662bfaa74d9abf32ad388681ed6a2419efdbe7f44b21633a0",
+      "receipt_sha256": "sha256:642f4cf878c9345b4834793c7e5a7f9cd3edda01572fb547b4b08e1902029cd6"
+    },
+    {
+      "scenario": "stale_attestation",
+      "occurrence_id": "477a0470-de98-4338-aa19-749dce70d6c7",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.639Z",
+      "finished_at": "2026-12-06T11:32:43.641Z",
+      "action_sha256": "sha256:d34384d3d3b42e9f2b136d2ef869f887bb658c80095a90b2876f817bed43a080",
+      "receipt_sha256": "sha256:29ce7e67f6de9aa8430782ec5a20e81c51d5316a2f43d76b9d201c2771e9ac5f"
+    },
+    {
+      "scenario": "permit_replay",
+      "occurrence_id": "d6db1d15-2991-4e08-ae2e-e8a54cf0a86a",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.646Z",
+      "finished_at": "2026-12-06T11:32:43.648Z",
+      "action_sha256": "sha256:a2d61dd34281d4a7f4f6267f76badcb421242064b6fecade848ff2ece2125531",
+      "receipt_sha256": "sha256:1623126585a29ed7e9f756979339fe046226759931a22138be37316b76c6a36c"
+    },
+    {
+      "scenario": "race_10_clients",
+      "occurrence_id": "c4253480-6282-44f1-99e2-639c97a0890a",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.685Z",
+      "finished_at": "2026-12-06T11:32:43.688Z",
+      "action_sha256": "sha256:9e87a6201cba50cc8517eaa3c4496b286839686fb3deab5442b669651f86dc9b",
+      "receipt_sha256": "sha256:b26b3d25f4ceecfc7da216bcc17eb77aa05a98aa2cbbe49a03497db975061a41"
+    },
+    {
+      "scenario": "redelivery_after_restart",
+      "occurrence_id": "cd4c81da-12fb-4493-affa-23e8d93c1cd9",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.693Z",
+      "finished_at": "2026-12-06T11:32:43.695Z",
+      "action_sha256": "sha256:017fb203ac9e1f117b97706dfad48b1e70b98b298a8b53d5c71f6c3910c7a0ef",
+      "receipt_sha256": "sha256:1623126585a29ed7e9f756979339fe046226759931a22138be37316b76c6a36c"
+    },
+    {
+      "scenario": "lost_response_after_launch",
+      "occurrence_id": "2459fbfb-4974-4d44-8abd-c31ef9bc2aa2",
+      "state": "succeeded",
+      "reserved_at": "2026-12-06T11:32:43.714Z",
+      "finished_at": "2026-12-06T11:32:43.716Z",
+      "action_sha256": "sha256:3c1205f1b615fd74a4d7e8eb6cfad6e12316b0a9dcb4717ce17dfc39d7ca74df",
+      "receipt_sha256": "sha256:574cc608fd51c3561376123272300b48a4db70fa5c47e0283bad6def1589d22b"
+    }
+  ],
+  "limitations": [
+    "Keylime status is a local stand-in socket. The HTTP and MCP path, permit checks, launch ledger and descriptor-bound execution are the real node code.",
+    "Launches are counted from records the workload process writes when it starts.",
+    "The three approver keys are fixture keys made by automation on the controller machine. The node pins their public keys and checks their signatures itself.",
+    "The node does not check the receipt issuer's signature or the approval's age: the issuer is the controller, and approvers sign no timestamp. The launch ledger still allows one launch per approved occurrence.",
+    "The restart scenario restarts the MCP service; it does not reboot the node or roll back a snapshot.",
+    "The workload runs as the same user as the MCP service, which could alter the launch ledger."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Approved request",
+  "group": "good",
+  "why": "A normal request with two different approvers must run exactly once and give the right answer.",
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "launched"
+  }
+}

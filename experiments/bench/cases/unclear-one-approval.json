@@ -1,0 +1,13 @@
+{
+  "title": "Only one person has approved so far",
+  "group": "unclear",
+  "why": "One person's decision is not enough, so the request must keep waiting for a second person.",
+  "repeats": 10,
+  "approvals": [
+    "reviewer"
+  ],
+  "expect": {
+    "result": "waiting",
+    "stoppedBy": "approvals"
+  }
+}

@@ -123,6 +123,19 @@ def main() -> int:
     parser.add_argument("--nono-binary", default=shutil.which("nono") or "nono")
     parser.add_argument("--skip-confinement", action="store_true")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument(
+        "--node",
+        choices=("local", "stand-in"),
+        default="local",
+        help="local: run the AWS node's permit, ledger and attestation code on this machine (default); "
+        "stand-in: the Demo 2 digest-checking stand-in",
+    )
+    parser.add_argument(
+        "--approvers",
+        metavar="DIR",
+        help="folder of enrolled approver records (for example config/approvers); "
+        "people then sign with tools/approver.mjs instead of the page's buttons",
+    )
     args = parser.parse_args()
     repository = Path(__file__).resolve().parents[1]
 
@@ -146,7 +159,11 @@ def main() -> int:
         os.fspath(prepared["state"]),
         "--port",
         str(port),
+        "--node",
+        args.node,
     ]
+    if args.approvers:
+        command += ["--approvers", os.fspath(Path(args.approvers).resolve())]
     process = subprocess.Popen(command, cwd=repository)
     try:
         wait_until_ready(url, process)

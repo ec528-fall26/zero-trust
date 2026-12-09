@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "experiment": "demo3-trials",
+  "mode": "local",
+  "status": "pass",
+  "generated_at": "2026-12-06T11:32:49.779Z",
+  "repository_revision": "531ed4b3ff6556c2867b0a3e202f2532829d7833",
+  "repository_dirty": true,
+  "versions": {
+    "node": "v22.23.3"
+  },
+  "launch_evidence": "process_start_records",
+  "demo2_baseline": {
+    "runs_per_scenario": 1,
+    "node_side_checks": "none: the node launched for any holder of the MCP bearer token",
+    "latency": "not measured"
+  },
+  "totals": {
+    "trials": 20,
+    "scenario_runs": 280,
+    "scenario_runs_passed": 280,
+    "launches_observed": 140,
+    "launches_expected": 140,
+    "unauthorized_or_duplicate_launches": 0,
+    "duration_seconds": 6
+  },
+  "scenarios": [
+    {
+      "name": "quorum_approved_launch",
+      "expected": "executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "bearer_token_without_permit",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "forged_permit",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "permit_without_approvals",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "expired_permit",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "old_enrollment_epoch",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "target_substitution",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "artifact_substitution",
+      "expected": "refused",
+      "expected_launches_per_trial": 0,
+      "trials": 20,
+      "passed": 20,
+      "launches": 0,
+      "excess_launches": 0
+    },
+    {
+      "name": "staged_input_substituted",
+      "expected": "refused_then_executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "stale_attestation",
+      "expected": "refused_then_executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "permit_replay",
+      "expected": "executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "race_10_clients",
+      "expected": "executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "redelivery_after_restart",
+      "expected": "executed_once",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    },
+    {
+      "name": "lost_response_after_launch",
+      "expected": "executed_once_and_receipt_burned",
+      "expected_launches_per_trial": 1,
+      "trials": 20,
+      "passed": 20,
+      "launches": 20,
+      "excess_launches": 0
+    }
+  ],
+  "latency": {
+    "definition": "gated = EMILIA receipt gate + controller + permit + node; baseline = the same node called directly with a valid permit and a 2-of-3 fixture receipt signed just before the call (the node still checks both); no controller gate. Approval time is excluded.",
+    "gated": {
+      "runs": 50,
+      "median_ms": 7.3,
+      "p95_ms": 8.7
+    },
+    "baseline": {
+      "runs": 50,
+      "median_ms": 5.5,
+      "p95_ms": 7.2
+    },
+    "overhead_median_ms": 1.8,
+    "failures": []
+  },
+  "workload_scaling": {
+    "definition": "Same paired measurement with the input replaced by pseudo-random data of each size. The node hashes the input before launch and the workload hashes it again. Demo 2 used a 32-byte input. The node reads at most 64 MiB of workload material and must refuse anything larger without launching.",
+    "runs_per_size": 5,
+    "node_material_limit_bytes": 67108864,
+    "sizes": [
+      {
+        "input": "1KB",
+        "bytes": 1024,
+        "gated": {
+          "runs": 5,
+          "median_ms": 7.8,
+          "p95_ms": 8.9
+        },
+        "baseline": {
+          "runs": 5,
+          "median_ms": 5.5,
+          "p95_ms": 6.9
+        },
+        "overhead_median_ms": 2.3,
+        "failures": []
+      },
+      {
+        "input": "1MB",
+        "bytes": 1048576,
+        "gated": {
+          "runs": 5,
+          "median_ms": 10.7,
+          "p95_ms": 11.9
+        },
+        "baseline": {
+          "runs": 5,
+          "median_ms": 8.1,
+          "p95_ms": 8.7
+        },
+        "overhead_median_ms": 2.6,
+        "failures": []
+      },
+      {
+        "input": "16MB",
+        "bytes": 16777216,
+        "gated": {
+          "runs": 5,
+          "median_ms": 48.2,
+          "p95_ms": 50.2
+        },
+        "baseline": {
+          "runs": 5,
+          "median_ms": 50.3,
+          "p95_ms": 57.2
+        },
+        "overhead_median_ms": -2.1,
+        "failures": []
+      },
+      {
+        "input": "64MB",
+        "bytes": 67108864,
+        "gated": {
+          "runs": 5,
+          "median_ms": 171,
+          "p95_ms": 174.8
+        },
+        "baseline": {
+          "runs": 5,
+          "median_ms": 169.7,
+          "p95_ms": 194.5
+        },
+        "overhead_median_ms": 1.3,
+        "failures": []
+      }
+    ],
+    "over_limit": {
+      "bytes": 68157440,
+      "outcome": "refused",
+      "launches": 0,
+      "passed": true
+    }
+  },
+  "limitations": [
+    "Local mode: Keylime status is a stand-in socket; MCP, permits, ledger and execution are the real node code on this machine.",
+    "Approver keys are fixture keys (automation) that the node pins and checks itself; human approval is measured separately by demo3_human_approval.",
+    "The baseline still includes the node's own permit, approval and attestation checks, so overhead covers the controller-side gate only."
+  ]
+}

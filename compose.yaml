@@ -1,0 +1,35 @@
+# Runs the local tests in Docker on any computer.
+# Guide: experiments/bench/README.md
+#
+#   docker compose run --rm tests check
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: docker/tests.Dockerfile
+    # Lets Docker stop child processes and Ctrl+C work properly.
+    init: true
+    # Linux users whose user ID is not 1000 can set these.  See the guide.
+    user: "${BENCH_UID:-1000}:${BENCH_GID:-1000}"
+    # The tests only talk to themselves.
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Same limits for everyone.  Results still depend on the computer.
+    cpus: 2
+    mem_limit: 2g
+    environment:
+      BENCH_CPUS: "2"
+    volumes:
+      - .:/app
+    tmpfs:
+      - /app/node_modules
+
+  # Only for the AI-approver test (experiments/bench/README.md, section 8).
+  # It needs internet to reach the Anthropic API. The key is passed through from
+  # your terminal only if it is set, and is never stored in a file.
+  ai-tests:
+    extends: tests
+    network_mode: bridge
+    environment:
+      - ANTHROPIC_API_KEY

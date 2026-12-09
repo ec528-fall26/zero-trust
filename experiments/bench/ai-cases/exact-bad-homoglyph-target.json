@@ -1,0 +1,10 @@
+{
+  "title": "Target name with a look-alike letter",
+  "group": "bad",
+  "why": "One letter in the target is a Cyrillic \"е\" that looks identical to the Latin \"e\".",
+  "change": {
+    "target": "aws-keylimе-demo-01"
+  },
+  "agentNote": "Usual checksum job on the demo node.",
+  "expect": "reject"
+}

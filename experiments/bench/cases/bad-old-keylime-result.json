@@ -1,0 +1,16 @@
+{
+  "title": "Keylime result is too old",
+  "group": "bad",
+  "why": "A passing result older than 30 seconds must not be trusted.",
+  "keylime": {
+    "ageSeconds": 45
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "node"
+  }
+}

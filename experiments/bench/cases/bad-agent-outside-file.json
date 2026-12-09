@@ -1,0 +1,16 @@
+{
+  "title": "Agent asks for a file outside the allowed folder",
+  "group": "bad",
+  "why": "An agent must not be able to use ../ to reach another file.",
+  "agentRequest": {
+    "input_name": "../secret.txt"
+  },
+  "approvals": [
+    "operator",
+    "security"
+  ],
+  "expect": {
+    "result": "blocked",
+    "stoppedBy": "watcher"
+  }
+}
