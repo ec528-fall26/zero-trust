@@ -505,8 +505,8 @@ saves them as a hashed patch. Experiment 11 always calls the real model: the
 API by default (`EC528_ANTHROPIC_API_KEY`, prepaid credits), or Claude Code with
 `--live-model claude-code`. Nothing is replayed; without a key the run stops,
 or with `--no-model` that step is recorded as NOT RUN. `make prompt-suite` runs
-11 normal and hostile prompts live and records which layer settled each one;
-`proof/plot.py` draws a chart from a run's ledger and a prompt suite. With the AWS stack deployed, `make aws-setup` then
+11 normal and hostile prompts live and records which layer settled each one.
+With the AWS stack deployed, `make aws-setup` then
 `make proof PROOF_ARGS=--aws` adds the exactly-once, trials and live-model
 steps against the real node and the separate Keylime verifier, in the same
 ledger. [`docs/aws-grader.md`](aws-grader.md) is the guide for a grader with a

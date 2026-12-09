@@ -30,7 +30,7 @@ git clone https://github.com/ec528-fall26/zero-trust.git
 cd zero-trust
 npm ci
 python3.12 -m venv .venv
-.venv/bin/pip install -e '.[chart]'
+.venv/bin/pip install -e .
 make ci PYTHON=.venv/bin/python        # static checks, Python and Node tests
 ```
 
@@ -78,9 +78,7 @@ written to a hash-chained `ledger.jsonl` in `proof/runs/<time>/`, with
 `SUMMARY.txt` and `ROOT_HASH.txt`. Nothing is replayed.
 
 ```bash
-RUN=$(ls -d proof/runs/*/ | tail -1)
-python3 proof/verify.py "$RUN"                  # was anything edited afterwards?
-.venv/bin/python proof/plot.py "$RUN"            # chart of the run: $RUN/chart.png
+python3 proof/verify.py "$(ls -d proof/runs/*/ | tail -1)"   # was anything edited afterwards?
 ```
 
 Options: `make proof PROOF_ARGS=--skip-linux` (no Docker),
