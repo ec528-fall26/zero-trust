@@ -1,8 +1,8 @@
 {
   "schema": "ec528.approver.v1",
   "role": "operator",
-  "name": "Kimberly Wong",
+  "name": "Mabelle Lambert",
   "approver_id": "ep:approver:operator",
-  "key_id": "operator-32d59e69",
-  "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0BncU0jPpAeIaTyxu5ePFdghALRiVeu5rHMqfrK8wnd5yj6MrEjB3xDdwXpHFo4Hkiqvf1-4NdlHeojQH2sIAQ"
+  "key_id": "operator-b93710d5",
+  "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7zW3Mb74rgN26g9r6_yFnqp9x69oRpvs-noq0AYB7AKoO2CcQUiQF2waPKih53Fgn9z25t0TsTChNmHmiaI4Ng"
 }

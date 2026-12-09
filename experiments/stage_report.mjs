@@ -20,6 +20,8 @@ const STAGES = [
   ['node', 'Node', 'runs the approved action exactly once'],
 ];
 
+export const STAGE_KEYS = STAGES.map(([key]) => key);
+
 const CODES = { green: 32, red: 31, gray: 90, yellow: 33, bold: 1 };
 
 export function useColor(stream = process.stdout, environment = process.env) {
