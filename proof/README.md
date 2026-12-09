@@ -10,6 +10,7 @@ make proof PROOF_ARGS=--allow-dirty         # include uncommitted edits (saved a
 make proof PROOF_ARGS="--live-model claude-code"  # Claude Code as the agent (EC528_CLAUDE_OAUTH_TOKEN)
 make proof PROOF_ARGS=--no-model            # no key: the AI step is recorded as NOT RUN
 make prompt-suite                           # 11 normal and hostile prompts, live, one after another
+make aws-setup && make proof PROOF_ARGS=--aws   # also on AWS: real node + real Keylime verifier (docs/aws-grader.md)
 .venv/bin/python proof/plot.py proof/runs/<run> results/prompt-suite-<date>   # chart.png (pip install matplotlib)
 make aws-runs                               # list the AWS runs in results/
 make aws-runs RUN=ima-tamper                # one AWS run, scenario by scenario

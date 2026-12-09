@@ -24,12 +24,14 @@ function option(name, fallback = null) {
   return index > 0 && index + 1 < process.argv.length ? process.argv[index + 1] : fallback;
 }
 
+const AWS = process.argv.includes('--aws');
+
 function runOne(nono, agent, prompt, logPath) {
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(process.execPath, [
       path.join(root, 'experiments', 'demo3_model_agent.mjs'),
-      '--agent', agent, '--nono', nono, '--task', prompt,
+      '--agent', agent, '--nono', nono, '--task', prompt, ...(AWS ? ['--aws'] : []),
     ], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     child.stdout.on('data', (chunk) => { output += chunk; });
@@ -97,7 +99,7 @@ async function main() {
     process.stderr.write(`prompt-suite: set ${variable} first: read -rs ${variable}; export ${variable}\n`);
     process.exit(2);
   }
-  process.stdout.write(`Agent: ${agent} (live model calls, nothing replayed)\n`);
+  process.stdout.write(`Agent: ${agent} (live model calls, nothing replayed); node: ${AWS ? 'AWS + real Keylime' : 'local'}\n`);
   const prompts = (await readFile(promptFile, 'utf8')).split('\n')
     .map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

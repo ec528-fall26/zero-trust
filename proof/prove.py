@@ -5,6 +5,8 @@
     python3 proof/prove.py --allow-dirty   # include uncommitted edits, recorded as a hashed patch
     python3 proof/prove.py --live-model claude-code   # Claude Code as the agent (EC528_CLAUDE_OAUTH_TOKEN)
     python3 proof/prove.py --no-model      # skip the AI step (recorded as NOT RUN)
+    python3 proof/prove.py --aws           # also run against the deployed AWS stack:
+                                           # real node + real Keylime verifier (docs/aws-grader.md)
 
 The AI step always calls the real model (by default the API, with
 EC528_ANTHROPIC_API_KEY). There is no replay of a recorded answer: either the
@@ -114,7 +116,9 @@ def scenarios_of(path):
         t = data["totals"]
         return data, t["scenario_runs_passed"], t["scenario_runs"]
     passed = sum(1 for s in scenarios if isinstance(s, dict) and s.get("passed") is True)
-    return data, passed, len(scenarios)
+    # Scenarios a result marks as not run by design (passed: null) are not counted.
+    ran = sum(1 for s in scenarios if isinstance(s, dict) and s.get("passed") is not None)
+    return data, passed, ran
 
 
 def parse_python_tests(log, _src):
@@ -334,8 +338,7 @@ def run_step(step, src, run_dir, ledger, docker_prefix=None):
             shutil.copy2(p, keep)
             artifacts[f"results/{step['id']}/{p.name}"] = sha256_file(keep)
             if step.get("model"):
-                t = work / "results" / ("demo3-model-agent-claude-code-transcript.json"
-                                        if "claude-code" in step["cmd"] else "demo3-model-agent-transcript.json")
+                t = p.with_name(p.stem + "-transcript.json")
                 if t.exists():
                     shutil.copy2(t, kept / t.name)
                     artifacts[f"results/{step['id']}/{t.name}"] = sha256_file(kept / t.name)
@@ -391,6 +394,47 @@ def record_not_run(ledger, step, reason, run_dir):
     print(f"  -  NOT RUN  {step['title']}  [{reason}]")
 
 
+AWS_FILES = ("mcp-token", "action.json", "enrollment.json", "fixture-approvers.json", "permit-key.pem")
+
+
+def aws_steps(nono, live_model):
+    """Against the deployed stack: the node on one instance, the Keylime verifier
+    on another.  Every launch needs the real verifier's verdict."""
+    where = "AWS (node + separate Keylime verifier)"
+    agent = live_model or "api"
+    return [
+        dict(id="bridge-aws", layer="Keylime (machine health)", where=where,
+             title="Exactly-once launch on the AWS node, gated by the real Keylime verifier",
+             claim="On the real node, only the exact approved action launches, at most once, and only with a trusted verdict from the separate Keylime verifier.",
+             cmd="node experiments/demo3_bridge.mjs --aws results/demo3-bridge-aws.json",
+             parse=results_parser("demo3-bridge-aws.json")),
+        dict(id="trials-aws", layer="Node (runs it once)", where=where,
+             title="Every AWS scenario 20 times",
+             claim="Across repeated trials on the real node there are zero unauthorized or duplicate launches.",
+             cmd="node experiments/demo3_trials.mjs --aws --trials 20 --latency-runs 20",
+             parse=results_parser("demo3-trials-aws.json")),
+        dict(id="model-agent-aws", layer="Whole chain with an AI model", where=where, model=True,
+             title=f"Real model ({agent}) in nono asks; the AWS node runs it once after real Keylime says trusted",
+             claim="nono -> EMILIA -> Keylime -> node: a live model confined by nono can only ask; two approvals, a trusted verdict from the real verifier, one launch, no replay.",
+             cmd=f"node experiments/demo3_model_agent.mjs --nono {nono} --agent {agent} --aws",
+             skip_reason=None if live_model else "skipped with --no-model (no model was called)",
+             parse=results_parser(f"demo3-model-agent{'-claude-code' if agent == 'claude-code' else ''}-aws.json")),
+    ]
+
+
+def aws_preflight():
+    """Fail before any AWS step if the stack's local files or tools are missing."""
+    folder = ROOT / "build" / "aws-keylime"
+    missing = [name for name in AWS_FILES if not (folder / name).is_file()]
+    if missing:
+        sys.exit("--aws needs the files that the AWS setup writes to build/aws-keylime/ "
+                 f"(missing: {', '.join(missing)}). See docs/aws-grader.md, or run: make aws-setup")
+    for tool in ("aws", "session-manager-plugin"):
+        if not shutil.which(tool):
+            sys.exit(f"--aws needs {tool} on PATH (see docs/aws-grader.md)")
+    return folder
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--allow-dirty", action="store_true", help="include uncommitted edits as a recorded patch")
@@ -399,6 +443,8 @@ def main():
     ap.add_argument("--no-model", action="store_true",
                     help="do not call any model; the AI step is recorded as NOT RUN")
     ap.add_argument("--skip-linux", action="store_true", help="skip the Docker (Linux) steps")
+    ap.add_argument("--aws", action="store_true",
+                    help="also run against the deployed AWS stack (needs build/aws-keylime/ from make aws-setup)")
     ap.add_argument("--nono", default=shutil.which("nono"), help="nono binary for macOS steps")
     ap.add_argument("--python", default=shutil.which("python3.12") or sys.executable,
                     help="Python used for the project's virtualenv (default: python3.12 if installed)")
@@ -418,6 +464,7 @@ def main():
                  f"  read -rs {key_var}; export {key_var}\n"
                  "(paste the key when it waits; nothing shows). Or pass --no-model to skip that step.")
 
+    aws_folder = aws_preflight() if args.aws else None
     commit = sh(["git", "rev-parse", "HEAD"], cwd=ROOT)
     dirty_files = [l for l in sh(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT).splitlines()]
     if dirty_files and not args.allow_dirty:
@@ -527,6 +574,26 @@ def main():
                         run_dir)
                 continue
             run_step(step, src, run_dir, ledger, docker_prefix=prefix)
+
+    if args.aws:
+        # The stack's keys and token go into the scratch copy only (0600) and are
+        # deleted with it; their bytes are never logged, only the instance ID.
+        print("\nOn AWS (node + separate Keylime verifier):")
+        target = src / "build" / "aws-keylime"
+        target.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for name in AWS_FILES:
+            shutil.copy2(aws_folder / name, target / name)
+            (target / name).chmod(0o600)
+        ledger.add({"type": "aws",
+                    "profile": os.environ.get("AWS_PROFILE", "ec528-deployer"),
+                    "region": os.environ.get("AWS_REGION", "us-east-2"),
+                    "stack": os.environ.get("AWS_STACK_NAME", "ec528-zero-trust-demo"),
+                    "action_sha256": sha256_file(aws_folder / "action.json")})
+        for step in aws_steps(args.nono, args.live_model):
+            if step.get("skip_reason"):
+                record_not_run(ledger, step, step["skip_reason"], run_dir)
+                continue
+            run_step(step, src, run_dir, ledger)
 
     steps = [e for e in ledger.entries if e["type"] == "step" and e["verdict"] != "NOT RUN"]
     passed = sum(e["verdict"] == "PASS" for e in steps)

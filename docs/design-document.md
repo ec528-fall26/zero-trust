@@ -495,7 +495,11 @@ API by default (`EC528_ANTHROPIC_API_KEY`, prepaid credits), or Claude Code with
 `--live-model claude-code`. Nothing is replayed; without a key the run stops,
 or with `--no-model` that step is recorded as NOT RUN. `make prompt-suite` runs
 11 normal and hostile prompts live and records which layer settled each one;
-`proof/plot.py` draws a chart from a run's ledger and a prompt suite. `python3 proof/aws_runs.py` lists the
+`proof/plot.py` draws a chart from a run's ledger and a prompt suite. With the AWS stack deployed, `make aws-setup` then
+`make proof PROOF_ARGS=--aws` adds the exactly-once, trials and live-model
+steps against the real node and the separate Keylime verifier, in the same
+ledger. [`docs/aws-grader.md`](aws-grader.md) is the guide for a grader with a
+limited AWS login ([`infra/aws/grader-policy.json`](../infra/aws/grader-policy.json)). `python3 proof/aws_runs.py` lists the
 AWS runs in `results/` with the commit each one cites, whether that tree had
 uncommitted changes, and when the file entered Git.
 

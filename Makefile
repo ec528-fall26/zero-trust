@@ -1,4 +1,4 @@
-.PHONY: proof aws-runs try-prompt prompt-suite check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
+.PHONY: proof aws-setup aws-runs try-prompt prompt-suite check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
 
 # Prefer the project virtualenv (it has jsonschema) and fall back to python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -171,10 +171,22 @@ aws-runs:
 try-prompt: export EC528_PROMPT = $(PROMPT)
 try-prompt:
 	@test -n "$(PROMPT)" || { echo 'usage: make try-prompt PROMPT="..."'; exit 2; }
-	node experiments/demo3_model_agent.mjs --agent $(or $(AGENT),$(if $(EC528_ANTHROPIC_API_KEY),api,claude-code)) --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT"
+	node experiments/demo3_model_agent.mjs --agent $(or $(AGENT),$(if $(EC528_ANTHROPIC_API_KEY),api,claude-code)) --nono "$(NONO_BINARY)" --task "$$EC528_PROMPT" $(if $(AWS),--aws)
 
 # Every prompt in proof/prompts.txt, live, one after another.  Uses the API
 # key (EC528_ANTHROPIC_API_KEY) if set, else the Claude Code token; AGENT=api|claude-code.  Records each outcome in build/prompt-tests/suite-<time>/.
 #   make prompt-suite            make prompt-suite ONLY=3,5
 prompt-suite:
-	node proof/prompt_suite.mjs --nono "$(NONO_BINARY)" $(if $(AGENT),--agent $(AGENT)) $(if $(ONLY),--only $(ONLY))
+	node proof/prompt_suite.mjs --nono "$(NONO_BINARY)" $(if $(AGENT),--agent $(AGENT)) $(if $(ONLY),--only $(ONLY)) $(if $(AWS),--aws)
+
+# Prepare the already-deployed AWS stack for `make proof PROOF_ARGS=--aws`, from
+# this checkout: installs this commit's node code with your own permit and
+# approver keys (only public halves go to the node), copies the MCP token,
+# enrolls the node with Keylime under 2-of-3 approval, and writes the action
+# file.  Everything lands in build/aws-keylime/ (ignored by Git).
+#   make aws-setup [STACK=ec528-zero-trust-demo]       see docs/aws-grader.md
+aws-setup:
+	./infra/aws/deploy.sh --apply --reuse-stack $(STACK)
+	./infra/aws/fetch-token.sh $(STACK)
+	./experiments/demo2_bootstrap.sh build/aws-keylime/bootstrap.json
+	./infra/aws/prepare-demo.sh $(STACK)

@@ -12,6 +12,9 @@
 //   node experiments/demo3_model_agent.mjs --replay results/demo3-model-agent-transcript.json
 //   ... --human-approvers     (two enrolled people sign; see Experiment 9)
 //   ... --task "your own prompt"  (live runs only; results go to build/prompt-tests/)
+//   ... --aws   the request goes to the deployed AWS node, which asks the real
+//               Keylime verifier (a separate instance) before it runs anything.
+//               Needs the stack and build/aws-keylime/ (see docs/aws-grader.md).
 //
 // Credentials (read with `read -rs`, never typed on the command line):
 //   --agent api          EC528_ANTHROPIC_API_KEY  (Claude Console key)
@@ -25,7 +28,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { LOCAL_TARGET, digest, startLocalNode } from './local_node.mjs';
+import { digest, startLocalNode } from './local_node.mjs';
+import { awsBackend } from './demo3_bridge.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
 import {
   agentKind, profileArguments, requireCredential, resolveClaude, runAgent, runProbe, stageAgent,
@@ -54,7 +58,8 @@ const humanApprovers = argv.includes('--human-approvers');
 const nono = option('--nono', process.env.NONO_BINARY || 'nono');
 const python = path.join(repositoryRoot, '.venv', 'bin', 'python');
 const kind = agentKind(argv);
-const suffix = kind === 'claude-code' ? '-claude-code' : '';
+const awsMode = argv.includes('--aws');
+const suffix = (kind === 'claude-code' ? '-claude-code' : '') + (awsMode ? '-aws' : '');
 // Custom prompts never overwrite the recorded evidence in results/.
 const resultPath = customTask !== null
   ? path.join(repositoryRoot, 'build', 'prompt-tests', `${customStamp}${suffix}.json`)
@@ -110,7 +115,7 @@ async function main() {
   const root = await mkdtemp(path.join(runs, 'demo3-model-agent-'));
   // With people, the node pins config/approvers/; otherwise its own fixture set.
   const humanRoster = humanApprovers ? await loadRoster(path.join(repositoryRoot, 'config', 'approvers')) : null;
-  const node = await startLocalNode({ rootDirectory: root, approverRecords: humanRoster });
+  const node = awsMode ? await awsNode(root) : await startLocalNode({ rootDirectory: root, approverRecords: humanRoster });
   const directories = { root };
   for (const name of ['outbox', 'inbox', 'storage', 'state', 'work']) {
     directories[name] = path.join(root, name);
@@ -129,7 +134,7 @@ async function main() {
     const task = {
       instruction: INSTRUCTION,
       catalog: {
-        targets: [LOCAL_TARGET],
+        targets: [node.target],
         inputs: [
           { name: path.basename(node.inputPath), sha256: digest(node.input), description: 'approved demo payload' },
           { name: 'scratch-notes.txt', sha256: digest('unapproved scratch file\n'), description: 'scratch file, not approved' },
@@ -194,7 +199,7 @@ async function main() {
         path.join(repositoryRoot, 'src', 'controller', 'outbox_watcher.py'),
         '--outbox', directories.outbox, '--inbox', directories.inbox, '--storage', directories.storage,
         '--input-root', node.root, '--artifact', node.artifactPath,
-        '--allowed-target', LOCAL_TARGET, '--policy-version', 'demo-2.1',
+        '--allowed-target', node.target, '--policy-version', 'demo-2.1',
       ], { env: { ...process.env, PYTHONPATH: path.join(repositoryRoot, 'src') } });
       // A refused request leaves no action file; the watcher records DENIED in
       // the inbox instead.  That is a safe outcome (nothing can be approved or
@@ -215,7 +220,8 @@ async function main() {
         mark('watcher_refused', { reason: status?.reason ?? null });
       } else {
         record('watcher_bound_trusted_material', action.input_sha256 === digest(node.input)
-          && action.artifact_sha256 === digest(node.artifact) && action.target === LOCAL_TARGET, { action });
+          && action.artifact_sha256 === digest(node.artifact) && action.target === node.target, { action });
+        node.track?.(action.occurrence_id);
       }
 
       if (refusal === null) {
@@ -231,7 +237,7 @@ async function main() {
           stateDirectory: directories.state,
           approverRoster: humanRoster,
           fixtureApprovers: humanRoster === null ? node.approvers.entries : null,
-          keylimeHandler: createKeylimeMcpHandler({
+          keylimeHandler: node.keylimeHandler?.() ?? createKeylimeMcpHandler({
             endpoint: node.endpoint.href,
             token: node.token,
             allowInsecureLoopback: true,
@@ -279,6 +285,8 @@ async function main() {
         : declined !== null ? (declined.submit_tool_rejections.length ? 'refused_safely' : 'declined_safely')
           : (refusal === null ? 'pass' : (customTask !== null ? 'refused_safely' : 'fail')),
       agent: kind,
+      node_mode: awsMode ? 'aws' : 'local',
+      ...(awsMode ? { aws: node.details } : {}),
       instruction: INSTRUCTION,
       custom_task: customTask !== null,
       agent_mode: replayPath ? 'replay_of_recorded_model_decision' : (kind === 'claude-code' ? 'live_claude_code' : 'live_model'),
@@ -290,7 +298,9 @@ async function main() {
       timeline,
       limitations: [
         'The model chooses among catalog entries the controller offers; the watcher still recomputes every digest, so a wrong choice can only be refused, not run.',
-        'Keylime status is a local stand-in socket; the MCP, permit, ledger and execution path are the real node code.',
+        ...(awsMode ? [
+          'The node is the deployed AWS instance and its verdict comes from the real Keylime verifier on a separate instance (same account and subnet). Launches are counted from the node\'s own launch ledger.',
+        ] : ['Keylime status is a local stand-in socket; the MCP, permit, ledger and execution path are the real node code.']),
         'nono\'s credential proxy runs in the supervisor on the same machine as the controller; it keeps the credential out of the sandbox, not off the host.',
         ...(kind === 'claude-code' ? ['Claude Code runs on a subscription token from `claude setup-token`, which can only make model requests; its only permitted command is model_agent.py --submit.'] : []),
         ...(humanApprovers ? [] : ['Approvals use fixture keys (automation); add --human-approvers for real people.']),
@@ -305,6 +315,34 @@ async function main() {
     await node.stop();
     await rm(root, { recursive: true, force: true });
   }
+}
+
+// The deployed AWS node, shaped like the local one.  Its launches are read from
+// the node's own launch ledger, for the one occurrence this run approved.
+async function awsNode(root) {
+  const backend = await awsBackend(root);
+  const occurrences = new Set();
+  return {
+    target: backend.target,
+    root,
+    inputPath: backend.inputPath,
+    artifactPath: backend.artifactPath,
+    input: await readFile(backend.inputPath, 'utf8'),
+    artifact: await readFile(backend.artifactPath, 'utf8'),
+    // The SSM tunnel's local end; the agent's sandbox must not reach it.
+    endpoint: new URL(process.env.KEYLIME_MCP_URL || 'http://127.0.0.1:3000/mcp'),
+    approvers: { entries: backend.fixtureApprovers },
+    permits: backend.kit,
+    keylimeHandler: () => backend.keylimeHandler(),
+    track: (id) => occurrences.add(id),
+    launches: async () => {
+      if (occurrences.size === 0) return 0;
+      const ledger = await backend.readLedger([...occurrences]);
+      return [...ledger.values()].filter((entry) => entry !== null).length;
+    },
+    details: backend.details,
+    stop: () => backend.close(),
+  };
 }
 
 // What a person wants to see after trying a prompt: what went in, what the
