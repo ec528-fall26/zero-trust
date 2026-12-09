@@ -54,7 +54,7 @@ test('refusals stop at the gate with a plain reason', () => {
 
 test('a node failure stops at Keylime and says the receipt is used up', () => {
   const view = describeResponse({ status: 500, body: { rejected: { reason: 'effect_indeterminate' } } }, remote);
-  assert.equal(view.stopAt, 3);
+  assert.equal(view.stopAt, STATIONS.findIndex((station) => station.id === 'keylime'));
   assert.equal(view.tone, 'bad');
   assert.match(view.detail, /used up/);
   assert.equal(describeResponse(null, remote), null);
@@ -100,7 +100,7 @@ test('request events become a trace with gate and Keylime spans', async () => {
   assert.equal(ran.spans[2].end - ran.spans[2].start, 1197);
   assert.equal(ran.end - ran.start, 1202);
   assert.equal(stoppedBy({ tone: 'bad', stopAt: 2, reason: 'replay_refused' }).label, 'Durable receipt store');
-  assert.equal(stoppedBy({ tone: 'bad', stopAt: 3 }).tech, 'keylime');
+  assert.equal(stoppedBy({ tone: 'bad', stopAt: STATIONS.findIndex((station) => station.id === 'keylime') }).tech, 'keylime');
   assert.equal(stoppedBy({ tone: 'ok' }), null);
 });
 
@@ -117,4 +117,29 @@ test('a recorded Jaeger export converts with nesting and errors', async () => {
   assert.ok(trace.spans.some((span) => span.tone === 'bad'));
   assert.ok(Math.round((trace.end - trace.start) / 1000) >= 150);
   assert.equal(traceFromJaeger({}), null);
+});
+
+test('the local node mode names permits and the ledger, never AWS', () => {
+  const node = {
+    keylime_mode: 'local-node',
+    limitations: ['Keylime verdict comes from a local socket.'],
+    node: { keylime_status: 'PASS', execution: 'descriptor-bound' },
+  };
+  const ran = describeResponse({
+    status: 200,
+    body: { result: { attestation: { provider: 'keylime' }, workload: { executed: true } } },
+  }, node);
+  assert.equal(ran.stopAt, STATIONS.length - 1);
+  assert.match(ran.detail, /permit/);
+  assert.match(ran.detail, /launch ledger/);
+  assert.doesNotMatch(ran.detail, /AWS/);
+  assert.match(boundaryNote(node).real, /launch ledger/);
+  assert.match(boundaryNote(node).real, /descriptor-bound execution/);
+  assert.doesNotMatch(boundaryNote({ ...node, node: { execution: 'in-process-hash' } }).real, /descriptor-bound/);
+  const failed = describeResponse(
+    { status: 500, body: { rejected: { reason: 'effect_indeterminate' } } },
+    { ...node, node: { keylime_status: 'FAIL' } },
+  );
+  assert.match(failed.detail, /Keylime reported FAIL/);
+  assert.match(failed.detail, /used up/);
 });

@@ -172,6 +172,9 @@ export async function createDemoController(options) {
     // Automation with keys a node has pinned: [{ record, privateKey }].  The
     // controller signs for them, as with generated fixture keys.
     fixtureApprovers = null,
+    // Label for the snapshot when keylimeHandler is not a remote MCP, for
+    // example the dashboard's local node ('local-node').
+    keylimeMode = null,
   } = options;
   if (approverRoster !== null && fixtureApprovers !== null) {
     throw new TypeError('use an approver roster or fixture approvers, not both');
@@ -341,8 +344,11 @@ export async function createDemoController(options) {
         ...(keylimeHandler ? [] : [
           'Keylime attestation is a digest-checking local stand-in until the team endpoint is available.',
         ]),
+        ...(keylimeMode === 'local-node' ? [
+          'The execution node runs on this machine. Its Keylime verdict comes from a local socket the dashboard controls, not from a TPM.',
+        ] : []),
       ],
-      keylime_mode: keylimeHandler ? 'remote-mcp' : 'local-stand-in',
+      keylime_mode: keylimeMode || (keylimeHandler ? 'remote-mcp' : 'local-stand-in'),
       action,
       action_hash: approvalActionHash(action),
       approvals: [...approvals],
