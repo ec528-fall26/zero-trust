@@ -1,14 +1,17 @@
 // Demo 3: two real people approve from separate credentials.
 //
 // The controller holds only the approvers' public keys (config/approvers/).
-// It writes an approval request, each person reviews and signs it on their own
-// machine with tools/approver.mjs, and their signoff files are dropped back into
-// the exchange folder.  The approved action then goes through the real node
-// code (MCP over HTTP, launch permit, launch ledger) with a local Keylime
-// stand-in, and launches are counted from process-start records.
+// It publishes an approval request to the approval mailbox (a local folder, or
+// an S3 bucket with --mailbox s3://...), each person reviews and signs it on
+// their own machine in the approver console (tools/approver-console.mjs), and
+// their signed approvals come back through the same mailbox.  The approved
+// action then goes through the real node code (MCP over HTTP, launch permit,
+// launch ledger) with a local Keylime stand-in, and launches are counted from
+// process-start records.
 //
 //   node experiments/demo3_human_approval.mjs              # real people
 //   node experiments/demo3_human_approval.mjs --fixture    # automation, labelled
+//   ... --mailbox s3://<bucket>                           # the shared S3 mailbox
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -18,6 +21,7 @@ import { promisify } from 'node:util';
 
 import { startLocalNode } from './local_node.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
+import { mailboxFromArguments } from '../src/controller/approval_mailbox.mjs';
 import {
   APPROVER_RECORD_SCHEMA,
   createSignoff,
@@ -36,7 +40,8 @@ const option = (name, fallback) => {
   return index >= 0 && index + 1 < argv.length ? argv[index + 1] : fallback;
 };
 const rosterDirectory = path.resolve(option('--roster', path.join(repositoryRoot, 'config', 'approvers')));
-const exchangeRoot = path.resolve(option('--exchange', path.join(repositoryRoot, 'build', 'approvals')));
+// --exchange <folder> is the older name for a folder mailbox.
+const defaultMailbox = path.resolve(option('--exchange', path.join(repositoryRoot, 'build', 'approvals')));
 const outputPath = path.resolve(option('--out', path.join(
   repositoryRoot,
   'results',
@@ -123,10 +128,12 @@ async function main() {
     await record('no_receipt_before_approval', 'denied', missing.last_response.status === 428
       && (await node.launches()) === 0);
 
+    const mailbox = await mailboxFromArguments(argv, defaultMailbox);
     const request = controller.approvalRequest();
-    const exchange = await publishApprovalRequest(exchangeRoot, request);
-    const { inbox } = exchange;
-    mark('approval_requested', { receipt_id: request.receipt_id, expires_at: request.expires_at });
+    await publishApprovalRequest(mailbox, request, { program: 'demo3_human_approval' });
+    mark('approval_requested', {
+      receipt_id: request.receipt_id, expires_at: request.expires_at, mailbox: mailbox.describe(),
+    });
 
     const outsider = fixturePerson('outsider');
     const unenrolled = controller.submitSignoff(createSignoff(request, {
@@ -142,13 +149,13 @@ async function main() {
           privateKey: fixtures[role].privateKey,
           keyId: fixtures[role].record.key_id,
         });
-        await writeJson(path.join(inbox, `signoff-${role}.json`), envelope, 0o644);
+        await mailbox.putSignoff(request.receipt_id, role, envelope);
       }
     } else {
-      process.stdout.write(approvalInstructions(exchange, request.expires_at));
+      process.stdout.write(approvalInstructions(mailbox, request));
     }
 
-    const { accepted, rejected } = await collectTwoApprovals(controller, inbox, Date.parse(request.expires_at), {
+    const { accepted, rejected } = await collectTwoApprovals(controller, mailbox, request, {
       log: (line) => process.stdout.write(line),
       afterFirst: async (envelope) => {
         mark('first_human_approval', { role: controller.snapshot().approvals[0] });
@@ -194,6 +201,7 @@ async function main() {
         name: entry.name,
         key_fingerprint: publicKeyFingerprint(entry.public_key),
       })),
+      mailbox: mailbox.describe().startsWith('s3://') ? 's3' : 'folder',
       approvals: accepted,
       refused_signoffs: rejected,
       human_wait_seconds: accepted.at(-1).seconds_after_request,
@@ -204,8 +212,8 @@ async function main() {
           ? 'Automation: fixture keys generated in this process, not real people.'
           : 'Approvers hold software P-256 keys in files on their own machines, not hardware authenticators; the signoff uses the WebAuthn format but no browser ceremony.',
         'Keylime status is a local stand-in socket; the MCP, permit, ledger and execution path are the real node code.',
-        'Signoff files travel over whatever channel the team uses; integrity comes from the signatures, not the channel.',
-        'The node verifies the controller\'s permit, not the approvers\' signatures.',
+        'Requests and signoffs travel through the approval mailbox (a folder or an S3 bucket); integrity comes from the signatures, not the mailbox.',
+        'The node checks the approvers\' signatures against the keys it pins, but not when they signed.',
       ],
     };
     await writeJson(outputPath, result);

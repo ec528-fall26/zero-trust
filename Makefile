@@ -1,4 +1,4 @@
-.PHONY: proof aws-setup aws-runs try-prompt prompt-suite check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
+.PHONY: proof aws-setup aws-runs try-prompt prompt-suite check test test-python test-node integration-nono demo demo-no-browser demo2-authorization demo2-bootstrap demo2-attestation drift-policy drift-time drift-revocation drift-identity drift demo3-bridge demo3-bridge-aws demo3-human-approval demo3-human-approval-fixture approver-console demo3-trials demo3-trials-aws demo3-local demo3-model-agent demo3-claude-agent demo3-model-agent-replay demo3-summary demo3-replay ima-tamper jaeger trace-replay demo-record fetch-token ci
 
 # Prefer the project virtualenv (it has jsonschema) and fall back to python3.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -16,6 +16,10 @@ check:
 	node --check src/controller/permit_signer.mjs
 	node --check src/controller/approver_signoff.mjs
 	node --check tools/approver.mjs
+	node --check tools/approver-console.mjs
+	node --check src/controller/approval_mailbox.mjs
+	node --check src/approver/approver_console.mjs
+	node --check src/approver/describe_action.mjs
 	node --check experiments/demo3_human_approval.mjs
 	node --check experiments/demo3_trials.mjs
 	node --check experiments/demo3_model_agent.mjs
@@ -80,11 +84,20 @@ demo3-bridge:
 demo3-bridge-aws:
 	./experiments/demo3_bridge.sh --aws results/demo3-bridge-aws.json
 
-# Demo 3 human-in-the-loop: two enrolled people (config/approvers/) sign the
-# pending action on their own machines with tools/approver.mjs.  Waits up to
-# the approval window for their signoff files in build/approvals/<id>/signoffs/.
+# Approval mailbox for the human runs: a local folder by default, or the shared
+# S3 bucket (MAILBOX=s3://... from infra/aws/deploy-approvals-mailbox.sh).
+MAILBOX ?=
+MAILBOX_ARGUMENT = $(if $(MAILBOX),--mailbox "$(MAILBOX)",)
+
+# Demo 3 human-in-the-loop: two enrolled people (config/approvers/) approve the
+# pending action on their own machines in the approver console.  The request
+# goes to the mailbox by itself; this waits up to the approval window.
 demo3-human-approval:
-	node experiments/demo3_human_approval.mjs
+	node experiments/demo3_human_approval.mjs $(MAILBOX_ARGUMENT)
+
+# Each approver runs this on their own machine (see docs/approver-console.md).
+approver-console:
+	node tools/approver-console.mjs $(MAILBOX_ARGUMENT)
 
 # Same scenarios with fixture keys generated in-process (automation, labelled).
 demo3-human-approval-fixture:

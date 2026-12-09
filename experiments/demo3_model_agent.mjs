@@ -31,6 +31,7 @@ import { promisify } from 'node:util';
 import { digest, startLocalNode } from './local_node.mjs';
 import { awsBackend } from './demo3_bridge.mjs';
 import { approvalInstructions, collectTwoApprovals, publishApprovalRequest } from './signoff_exchange.mjs';
+import { mailboxFromArguments } from '../src/controller/approval_mailbox.mjs';
 import {
   agentKind, profileArguments, requireCredential, resolveClaude, runAgent, runProbe, stageAgent,
 } from './model_agent_runner.mjs';
@@ -252,9 +253,10 @@ async function main() {
         };
         if (humanApprovers) {
           const request = controller.approvalRequest();
-          const exchange = await publishApprovalRequest(path.join(repositoryRoot, 'build', 'approvals'), request);
-          process.stdout.write(approvalInstructions(exchange, request.expires_at));
-          approvals = await collectTwoApprovals(controller, exchange.inbox, Date.parse(request.expires_at), {
+          const mailbox = await mailboxFromArguments(process.argv.slice(2), path.join(repositoryRoot, 'build', 'approvals'));
+          await publishApprovalRequest(mailbox, request, { program: 'demo3_model_agent' });
+          process.stdout.write(approvalInstructions(mailbox, request));
+          approvals = await collectTwoApprovals(controller, mailbox, request, {
             log: (line) => process.stdout.write(line),
             afterFirst: pendingCheck,
           });

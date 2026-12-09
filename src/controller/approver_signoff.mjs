@@ -129,6 +129,73 @@ export function createSignoff(request, { privateKey, keyId }) {
   });
 }
 
+// A denial: "I reviewed this request and refuse it."  It is signed with the
+// same approver key, but over a different message, so it can never be read as
+// an approval.  An approval signs authenticatorData || sha256(clientData),
+// whose first 32 bytes are sha256(rp_id); a denial signs canonical JSON that
+// starts with '{"@version":"EC528-DENIAL-v1"', which no approval message can
+// equal.  Denials are only advisory to the controller: they end a request early
+// when the quorum can no longer be reached, and they never authorize anything.
+export const DENIAL_SCHEMA = 'ec528.approver-denial.v1';
+const DENIAL_VERSION = 'EC528-DENIAL-v1';
+
+function denialMessage({ receiptId, contextHash, keyId, deniedAt }) {
+  return Buffer.from(canonicalizeStrictJson({
+    '@version': DENIAL_VERSION,
+    receipt_id: receiptId,
+    context_hash: contextHash,
+    approver_key_id: keyId,
+    denied_at: deniedAt,
+  }), 'utf8');
+}
+
+export function createDenial(request, { privateKey, keyId, deniedAt = new Date().toISOString() }) {
+  reviewApprovalRequest(request);
+  const signature = crypto.sign(
+    'sha256',
+    denialMessage({ receiptId: request.receipt_id, contextHash: request.context_hash, keyId, deniedAt }),
+    privateKey,
+  );
+  return Object.freeze({
+    schema: DENIAL_SCHEMA,
+    receipt_id: request.receipt_id,
+    context_hash: request.context_hash,
+    denial: Object.freeze({
+      approver_key_id: keyId,
+      denied_at: deniedAt,
+      signature: signature.toString('base64url'),
+    }),
+  });
+}
+
+export function verifyDenial(envelope, request, record) {
+  try {
+    if (envelope?.schema !== DENIAL_SCHEMA) return 'denial_schema_invalid';
+    if (envelope.receipt_id !== request.receipt_id || envelope.context_hash !== request.context_hash) {
+      return 'denial_for_different_request';
+    }
+    const denial = envelope.denial;
+    if (denial?.approver_key_id !== record.key_id) return 'denial_key_mismatch';
+    if (typeof denial.denied_at !== 'string' || Number.isNaN(Date.parse(denial.denied_at))) {
+      return 'denial_malformed';
+    }
+    const ok = crypto.verify(
+      'sha256',
+      denialMessage({
+        receiptId: request.receipt_id,
+        contextHash: request.context_hash,
+        keyId: record.key_id,
+        deniedAt: denial.denied_at,
+      }),
+      publicKeyFromRecord(record.public_key),
+      Buffer.from(denial.signature, 'base64url'),
+    );
+    return ok ? null : 'denial_signature_invalid';
+  } catch {
+    return 'denial_malformed';
+  }
+}
+
 // Mirrors the gate's WebAuthn check so the controller can tell an approver at
 // once that a signoff is wrong.  The gate still re-verifies everything.
 export function verifySignoff(envelope, request, record) {

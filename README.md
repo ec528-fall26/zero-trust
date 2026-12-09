@@ -42,6 +42,17 @@ replay protection without cloud credentials. The recorded results and demo
 video use the AWS/Keylime path. See the design document for cloud setup,
 limitations, and teardown instructions.
 
+## Approving requests
+
+Enrolled approvers answer requests in the approver console, which runs on
+their own computer and holds their key. The controller sends requests to a
+shared S3 approval mailbox by itself. See
+[`docs/approver-console.md`](docs/approver-console.md).
+
+```bash
+node tools/approver-console.mjs --mailbox s3://<bucket> --profile ec528-approver
+```
+
 ## Run the tests on any computer
 
 With Docker installed, one command checks your setup on Windows, macOS or Linux:

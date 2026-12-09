@@ -17,3 +17,6 @@ pull request is the enrollment record: reviewers can see who added which key.
 
 The roster needs at least three people with distinct keys. Only `.json` files are
 read.
+
+Once enrolled, approve requests in the approver console, which uses the same
+key: see [`docs/approver-console.md`](../../docs/approver-console.md).
