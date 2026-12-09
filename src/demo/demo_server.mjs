@@ -123,6 +123,8 @@ export async function startDemoServer(options) {
       manifest,
       stateDirectory: path.join(stateDirectory, `request-${requestNumber}`),
       approverRoster,
+      // With the local node, sign with the fixture keys that node pins.
+      fixtureApprovers: approverRoster === null ? (demoNode?.fixtureApprovers ?? null) : null,
     });
   }
   await newController();
@@ -310,6 +312,7 @@ async function main() {
       stateDirectory: path.resolve(stateDirectory),
       artifactPath: path.resolve(artifactPath),
       inputPath: path.resolve(inputPath),
+      approverRecords: approverRoster,
     });
   const stop = async () => {
     await demoNode?.close();

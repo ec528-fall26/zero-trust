@@ -37,8 +37,11 @@ export async function startDemoNode({
   artifactPath,
   inputPath,
   inProcess = process.platform !== 'linux',
+  // Real people (config/approvers/): the node pins their public keys.  Without
+  // a roster the node pins fixture keys and hands them to the controller.
+  approverRecords = null,
 }) {
-  const node = await startLocalNode({ rootDirectory: stateDirectory });
+  const node = await startLocalNode({ rootDirectory: stateDirectory, approverRecords });
   // Copy the watcher's material into the node's private folder with fixed
   // modes, so the node's owner and permission checks do not depend on the
   // checkout's umask.  The bytes, and so the approved digests, are unchanged.
@@ -82,6 +85,8 @@ export async function startDemoNode({
   return Object.freeze({
     handler,
     execution: linux ? 'descriptor-bound' : 'in-process-hash',
+    // The keys this node trusts, for a controller that signs for them.
+    fixtureApprovers: approverRecords === null ? node.approvers.entries : null,
     target: node.target,
     agentId: node.agentId,
     setKeylimeStatus(status) {

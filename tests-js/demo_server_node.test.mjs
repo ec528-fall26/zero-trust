@@ -9,6 +9,10 @@ import { startDemoNode } from '../src/demo/demo_node.mjs';
 import { startDemoServer } from '../src/demo/demo_server.mjs';
 import { LOCAL_TARGET } from '../experiments/local_node.mjs';
 
+// macOS caps Unix socket paths at 104 bytes and its default temp folder is
+// long, so the node's sockets would not fit; /tmp is short on every system.
+const SHORT_TEMP = process.platform === 'darwin' ? '/tmp' : os.tmpdir();
+
 function digest(bytes) {
   return `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
 }
@@ -19,7 +23,7 @@ function digest(bytes) {
 // ledger.  macOS hashes in-process instead of exec, so the same flow runs there.
 for (const inProcess of [false, true]) {
 test(`dashboard local node (${inProcess ? 'in-process hash, as on macOS' : 'platform default'}): permit, one launch per occurrence, Keylime FAIL refuses`, async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'ec528-dashboard-node-'));
+  const root = await mkdtemp(path.join(SHORT_TEMP, 'ec528-dashboard-node-'));
   const artifact = await readFile(new URL('../infra/aws/workload/checksum.sh', import.meta.url));
   const input = Buffer.from('dashboard input\n', 'utf8');
   const artifactPath = path.join(root, 'checksum.sh');
@@ -117,7 +121,7 @@ test('dashboard real approver mode: signoffs from tools/approver.mjs issue the r
   const { loadRoster } = await import('../src/controller/approver_signoff.mjs');
   const run = promisify(execFile);
   const tool = new URL('../tools/approver.mjs', import.meta.url).pathname;
-  const root = await mkdtemp(path.join(os.tmpdir(), 'ec528-dashboard-human-'));
+  const root = await mkdtemp(path.join(SHORT_TEMP, 'ec528-dashboard-human-'));
   const rosterDirectory = path.join(root, 'roster');
   await mkdir(rosterDirectory);
   for (const role of ['operator', 'security', 'reviewer']) {
@@ -144,7 +148,8 @@ test('dashboard real approver mode: signoffs from tools/approver.mjs issue the r
     occurrence_id: crypto.randomUUID(),
     policy_version: 'demo-2.1',
   };
-  const demoNode = await startDemoNode({ stateDirectory: root, artifactPath, inputPath });
+  const roster = await loadRoster(rosterDirectory);
+  const demoNode = await startDemoNode({ stateDirectory: root, artifactPath, inputPath, approverRecords: roster });
   const server = await startDemoServer({
     action,
     artifactPath,
@@ -153,7 +158,7 @@ test('dashboard real approver mode: signoffs from tools/approver.mjs issue the r
     stateDirectory: path.join(root, 'controller'),
     port: 0,
     demoNode,
-    approverRoster: await loadRoster(rosterDirectory),
+    approverRoster: roster,
   });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = async (url, body = {}) => {
