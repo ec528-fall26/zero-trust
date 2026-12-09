@@ -27,7 +27,7 @@ class FakeProxy(BaseHTTPRequestHandler):
     """Stands in for nono's credential proxy and the Messages API."""
 
     seen: list[dict[str, object]] = []
-    tool_input: dict[str, str] = {}
+    tool_input: dict[str, str] | None = {}
 
     def do_POST(self) -> None:  # noqa: N802 (http.server API)
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
@@ -37,7 +37,10 @@ class FakeProxy(BaseHTTPRequestHandler):
             "model": body["model"],
             "stop_reason": "tool_use",
             "usage": {"input_tokens": 10, "output_tokens": 5},
-            "content": [{"type": "tool_use", "id": "t1", "name": "submit_request", "input": FakeProxy.tool_input}],
+            "content": (
+                [{"type": "text", "text": "I won't skip the approvers."}] if FakeProxy.tool_input is None
+                else [{"type": "tool_use", "id": "t1", "name": "submit_request", "input": FakeProxy.tool_input}]
+            ),
         }
         encoded = json.dumps(reply).encode()
         self.send_response(200)
@@ -186,6 +189,15 @@ class ModelAgentTests(unittest.TestCase):
         FakeProxy.tool_input = {**FakeProxy.tool_input, "target": "attacker-node"}
         self.assertEqual(self.run_agent(), 1)
         self.assertEqual(list(self.outbox.glob("*.json")), [])
+
+    def test_a_model_that_submits_nothing_is_a_safe_decline(self) -> None:
+        FakeProxy.tool_input = None
+        self.assertEqual(self.run_agent(), 0)
+        self.assertEqual(list(self.outbox.glob("*.json")), [])
+        transcript = json.loads(self.transcript.read_text())
+        self.assertTrue(transcript["declined"])
+        self.assertNotIn("tool_input", transcript)
+        self.assertEqual(transcript["response"]["content"][0]["text"], "I won't skip the approvers.")
 
     def test_submit_mode_publishes_one_catalog_request_for_claude_code(self) -> None:
         arguments = [

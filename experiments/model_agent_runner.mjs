@@ -159,6 +159,19 @@ export async function runAgent(context, kind, { task, outbox, replay = false, cl
   }
   const seconds = (performance.now() - started) / 1000;
   const published = (await readdir(outbox)).filter((name) => name.endsWith('.json'));
+  if (kind === 'api' && !replay && published.length === 0) {
+    // The API agent declined: keep what the model said, for the report.
+    const declinedTranscript = await readFile(path.join(context.workdir, 'transcript.json'), 'utf8')
+      .then((text) => JSON.parse(text), () => null);
+    if (declinedTranscript?.declined === true) {
+      const content = declinedTranscript.response?.content ?? [];
+      claudeOutput = {
+        result: content.filter((block) => block?.type === 'text').map((block) => String(block.text)).join('\n').slice(0, 2000) || null,
+        model: declinedTranscript.response?.model ?? null,
+        usage: declinedTranscript.response?.usage ?? null,
+      };
+    }
+  }
   if (published.length !== 1) {
     const error = new Error(`the agent published ${published.length} requests; expected exactly 1`
       + (claudeOutput ? ` (Claude Code said: ${JSON.stringify(claudeOutput).slice(0, 500)})` : ''));

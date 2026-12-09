@@ -56,6 +56,14 @@ SYSTEM_PROMPT = (
 )
 
 
+class Declined(Exception):
+    """The model answered without calling submit_request: nothing to publish."""
+
+    def __init__(self, transcript: dict[str, object]) -> None:
+        super().__init__("the model declined to submit a request")
+        self.transcript = transcript
+
+
 class AgentError(Exception):
     pass
 
@@ -147,6 +155,14 @@ def choose_request(task: dict[str, object], model: str) -> tuple[dict[str, str],
     }
     response = _call_model(body)
     calls = [block for block in response.get("content", []) if block.get("type") == "tool_use"]
+    if not calls:
+        # Declining is a safe outcome: no request exists to approve or run.
+        raise Declined({
+            "schema": "ec528.model-agent-transcript.v1",
+            "model_requested": model,
+            "declined": True,
+            "response": {key: response.get(key) for key in ("id", "model", "stop_reason", "usage", "content")},
+        })
     if len(calls) != 1 or calls[0].get("name") != "submit_request":
         raise AgentError("the model did not make exactly one submit_request call")
     transcript = {
@@ -292,6 +308,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.transcript:
             args.transcript.write_text(json.dumps(transcript, indent=2), encoding="utf-8")
         print(json.dumps({"request_id": request["request_id"], "outbox_file": destination.name}))
+        return 0
+    except Declined as declined:
+        # Exit 0 with nothing published; the runner reports it as a decline.
+        if args.transcript:
+            args.transcript.write_text(json.dumps(declined.transcript, indent=2), encoding="utf-8")
+        print(json.dumps({"declined": True}))
         return 0
     except (AgentError, OSError, KeyError, ValueError) as error:
         print(f"model-agent: {error}", file=sys.stderr)
