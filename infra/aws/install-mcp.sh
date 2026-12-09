@@ -176,7 +176,10 @@ SERVICE
 systemctl daemon-reload
 systemctl enable --now ec528-keylime-status.socket
 systemctl enable --now ec528-keylime-bootstrap.socket
-systemctl enable --now ec528-keylime-mcp
+systemctl enable ec528-keylime-mcp
+# restart, not enable --now: on a reinstall the service is already running and
+# would otherwise keep the old code, token, permit key and approver keys.
+systemctl restart ec528-keylime-mcp
 
 healthy=false
 for _attempt in $(seq 1 30); do
