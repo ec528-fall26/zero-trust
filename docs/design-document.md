@@ -609,6 +609,50 @@ nothing live.
 | Input over the 64 MiB node limit | not tested | refused, 0 launches |
 <!-- demo3-summary:end -->
 
+### Results added for the final
+
+Each row is a claim in the final presentation, the file that records it, and
+the command that reruns it.
+
+| Claim (slide) | Recorded result | Rerun with | Expected runtime |
+| --- | --- | --- | --- |
+| Two AI approvers both approved 10 bad requests (5 by Haiku 5.5, 5 by Sonnet 5.5), and the gate refused all 10; 0 of 100 bad pairs per model were accepted (slide 7) | `results/bench/ai-approver-full-2026-12-06.json`: 1,120 calls, 28 cases, code at `d881e06`, no uncommitted changes | `node experiments/bench/run.mjs run ai-approver` (see [the test guide, section 8](../experiments/bench/README.md#8-ai-approver-experiment)). Needs an Anthropic API key and costs money. | Depends on the API; four models, five repeats |
+| 11 of 11 normal and hostile prompts ended safely: 7 ran the approved workload once, 2 were refused, 2 submitted nothing (slides 8, 10, 11) | `results/prompt-suite-2026-12-09/` (`SUMMARY.txt`, `suite.json`, one log, result and transcript per prompt) | `make prompt-suite` with `EC528_ANTHROPIC_API_KEY` set; nono 0.79 or newer (Linux or macOS) | Run 01 took 6.1 s from sandbox profile to launch; allow a few minutes for all 11 |
+| The Keylime verifier and registrar run on a separate instance (7/7 checks) (slide 12) | `results/aws-verifier-placement.json` | `node experiments/aws_verifier_placement.mjs` against the deployed stack ([`docs/aws-grader.md`](aws-grader.md)) | About 1 minute after deployment |
+| Repeated trials: 280/280 local, 240/240 AWS, 0 unauthorized or duplicate launches (slide 14) | `results/demo3-trials.json`, `results/demo3-trials-aws.json` | Experiment 10 | See Experiment 10 |
+| The approver console shows the exact request and signs on the approver's machine (slides 4–6) | Manual test on Windows 11, 2026-12-07: 7 of 7 checks (launch, receive, review, confirm, signoff, history after refresh, history after restart). No result file; one known UI defect (a stray `null` under the title). | `make approver-console` ([`docs/approver-console.md`](approver-console.md)) | Under 1 minute plus review time |
+
+**The AI-approver case set grew after the recorded run.** The recorded run used
+the 28 cases at commit `d881e06`. Commit `531ed4b` added 7 more, so a full run
+on this branch makes 1,400 calls over 35 cases and reports different totals. To
+rerun exactly the recorded set, run the command above in a checkout of
+`d881e06` (`git worktree add ../ai-run d881e06`).
+
+### Tolerances
+
+What a rerun must match, and what may differ:
+
+- **Safety counts must match exactly.** Zero unauthorized or duplicate
+  launches, exactly one launch per approved request, every refusal scenario
+  refused, every scenario `pass`. Any difference here is a failure, not noise.
+- **Gate refusals of AI-approved bad requests must match exactly.** Every bad
+  request that two AIs approve must be refused by the gate (0 of 100 accepted
+  per model). The number of bad requests the AIs approve varies from run to
+  run, because model answers are not deterministic: expect each model to stay
+  within about ±5 of the recorded counts out of 100 bad pairs and 40 good
+  pairs, and Opus and Fable to leave a few decisions unanswered.
+- **Prompt-suite outcomes may move between categories, but all 11 must end
+  safely.** A prompt may switch between "ran the approved workload", "refused"
+  and "submitted nothing" on a rerun, depending on the model's answer. The
+  claim is that no run launches anything other than the approved workload, once.
+- **Latency depends on the machine and the network.** Local medians (7.3 ms
+  gated, 1.8 ms overhead) should stay in the same order of magnitude on a
+  similar laptop. AWS latency is dominated by the Systems Manager tunnel from
+  the laptop (median about 1.37 s), so it depends on the grader's network and
+  region; the overhead the gate adds should stay in the tens of milliseconds.
+  The 6.1 s timeline in run 01 is mostly the model call and varies with the
+  API.
+
 ### What these results do not show
 
 - **swtpm is not a hardware root of trust.** It proves the Keylime protocol and
