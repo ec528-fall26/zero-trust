@@ -33,7 +33,7 @@ Needs: AWS CLI v2, the Session Manager plugin, `uvx` (or `cfn-lint`), Node 22,
 Python 3.12, Docker, and nono 0.79 or newer. On macOS, `brew install expat` too.
 
 ```bash
-git clone <repository> && cd <repository> && git checkout final/benchmarks
+git clone --branch final-demo https://github.com/ec528-fall26/zero-trust.git && cd zero-trust
 npm ci && python3.12 -m venv .venv && .venv/bin/pip install -e .
 aws configure sso --profile ec528-deployer      # region us-east-2; use the team's SSO start URL
 read -rs EC528_ANTHROPIC_API_KEY; export EC528_ANTHROPIC_API_KEY   # paste; nothing shows
